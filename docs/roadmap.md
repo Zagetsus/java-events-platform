@@ -2,11 +2,11 @@
 
 ## Phase 1 — Foundation
 
-- [ ] Define the core domain and business rules
-- [ ] Initialize the Spring Boot application
-- [ ] Configure the project structure
-- [ ] Implement event creation
-- [ ] Add unit tests
+- [x] Define the core domain and business rules
+- [x] Initialize the Spring Boot application
+- [x] Configure the project structure
+- [x] Implement event creation
+- [x] Add unit tests
 
 ## Phase 2 — Registration
 

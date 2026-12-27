@@ -5,10 +5,7 @@ waitlists and event-driven workflows.
 
 ## Status
 
-🚧 Product discovery.
-
-The domain, business rules and architecture will be defined incrementally
-before implementation.
+🚧 Active development — Phase 2: Registration.
 
 ## Main goals
 
