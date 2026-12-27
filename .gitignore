@@ -4,3 +4,10 @@ build/
 out/
 *.iml
 .DS_Store
+
+# Shared VS Code configurations
+!/.vscode/
+/.vscode/*
+!/.vscode/launch.json
+!/.vscode/extensions.json
+!/.vscode/tasks.json
