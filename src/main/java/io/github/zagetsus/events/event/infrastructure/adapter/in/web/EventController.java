@@ -5,7 +5,11 @@ import io.github.zagetsus.events.event.application.port.in.CreateEventUseCase;
 import io.github.zagetsus.events.event.domain.exception.InvalidEventException;
 import io.github.zagetsus.events.event.infrastructure.adapter.in.web.dto.CreateEventRequest;
 import io.github.zagetsus.events.event.infrastructure.adapter.in.web.dto.CreateEventResponse;
+import io.github.zagetsus.events.event.application.exception.EventNotFoundException;
+import io.github.zagetsus.events.event.application.port.in.GetEventUseCase;
+import io.github.zagetsus.events.event.infrastructure.adapter.in.web.dto.GetEventResponse;
 
+import java.util.UUID;
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
@@ -20,9 +24,14 @@ import java.net.URI;
 public class EventController {
 
     private final CreateEventUseCase createEventUseCase;
+    private final GetEventUseCase getEventUseCase;
 
-    public EventController(CreateEventUseCase createEventUseCase) {
+    public EventController(
+            CreateEventUseCase createEventUseCase,
+            GetEventUseCase getEventUseCase
+    ) {
         this.createEventUseCase = createEventUseCase;
+        this.getEventUseCase = getEventUseCase;
     }
 
     @PostMapping
@@ -43,6 +52,15 @@ public class EventController {
                 .body(new CreateEventResponse(eventId));
     }
 
+    @GetMapping("/{eventId}")
+    public ResponseEntity<GetEventResponse> getById(
+            @PathVariable("eventId") UUID eventId
+    ) {
+        var event = getEventUseCase.execute(eventId);
+
+        return ResponseEntity.ok(GetEventResponse.from(event));
+    }
+
     @ExceptionHandler(InvalidEventException.class)
     public ProblemDetail handleInvalidEvent(InvalidEventException exception) {
         var problem = ProblemDetail.forStatusAndDetail(
@@ -51,6 +69,20 @@ public class EventController {
         );
 
         problem.setTitle("Invalid event");
+
+        return problem;
+    }
+
+    @ExceptionHandler(EventNotFoundException.class)
+    public ProblemDetail handleEventNotFound(
+            EventNotFoundException exception
+    ) {
+        var problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.NOT_FOUND,
+                exception.getMessage()
+        );
+
+        problem.setTitle("Event not found");
 
         return problem;
     }

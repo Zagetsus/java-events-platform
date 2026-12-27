@@ -22,6 +22,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
@@ -108,6 +109,60 @@ class EventControllerTest {
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.detail")
                         .value("Event must start in the future"));
+    }
+
+    @Test
+    void shouldGetEventById() throws Exception {
+        var startsAt = clock.instant()
+                .plus(30, ChronoUnit.DAYS)
+                .truncatedTo(ChronoUnit.SECONDS);
+
+        var body = requestBody(startsAt, 100);
+
+        String organizerId = JsonPath.read(body, "$.organizerId");
+
+        var creationResponse = mockMvc.perform(post(BASE_URL)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse();
+
+        String eventId = JsonPath.read(
+                creationResponse.getContentAsString(),
+                "$.id"
+        );
+
+        mockMvc.perform(get(BASE_URL + "/{eventId}", eventId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(eventId))
+                .andExpect(jsonPath("$.organizerId").value(organizerId))
+                .andExpect(jsonPath("$.title").value(TITLE))
+                .andExpect(jsonPath("$.startsAt").value(startsAt.toString()))
+                .andExpect(jsonPath("$.capacity").value(100))
+                .andExpect(jsonPath("$.status").value("OPEN"));
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenEventDoesNotExist() throws Exception {
+        var eventId = UUID.randomUUID();
+
+        mockMvc.perform(get(BASE_URL + "/{eventId}", eventId))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_PROBLEM_JSON
+                ))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.title").value("Event not found"))
+                .andExpect(jsonPath("$.detail")
+                        .value("Event not found: " + eventId));
+    }
+
+    @Test
+    void shouldRejectInvalidEventId() throws Exception {
+        mockMvc.perform(get(BASE_URL + "/invalid-uuid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
     }
 
     private String requestBody(Instant startsAt, int capacity) {
