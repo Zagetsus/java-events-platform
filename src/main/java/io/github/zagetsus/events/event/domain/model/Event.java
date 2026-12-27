@@ -3,6 +3,7 @@ package io.github.zagetsus.events.event.domain.model;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
+import io.github.zagetsus.events.event.domain.exception.InvalidEventException;
 
 public final class Event {
 
@@ -42,19 +43,19 @@ public final class Event {
         Objects.requireNonNull(now);
 
         if (title == null || title.isBlank()) {
-            throw new IllegalArgumentException(
+            throw new InvalidEventException(
                     "Event title must not be blank"
             );
         }
 
         if (capacity <= 0) {
-            throw new IllegalArgumentException(
+            throw new InvalidEventException(
                     "Event capacity must be positive"
             );
         }
 
         if (!startsAt.isAfter(now)) {
-            throw new IllegalArgumentException(
+            throw new InvalidEventException(
                     "Event must start in the future"
             );
         }
