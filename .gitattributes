@@ -1,1 +1,4 @@
 * text=auto eol=lf
+
+# Windows Gradle launcher
+/gradlew.bat text eol=crlf
