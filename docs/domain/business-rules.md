@@ -8,6 +8,8 @@
 - BR-003: An event must have a start date in the future when created.
 - BR-004: Only open events can accept new registrations.
 - BR-005: Cancelled events cannot be reopened.
+- BR-016: An event must have a non-blank title.
+- BR-017: Newly created events are initially open for registrations.
 
 ## Registration
 
