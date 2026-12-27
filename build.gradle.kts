@@ -1,3 +1,7 @@
+import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.tasks.Classpath
+import org.gradle.process.CommandLineArgumentProvider
+
 plugins {
 	java
 	id("org.springframework.boot") version "4.2.1"
@@ -17,14 +21,39 @@ repositories {
 	mavenCentral()
 }
 
+val mockitoAgent = configurations.create("mockitoAgent") {
+	isCanBeConsumed = false
+	isCanBeResolved = true
+}
+
 dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-validation")
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
+
 	testImplementation("org.springframework.boot:spring-boot-starter-validation-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+
+	mockitoAgent("org.mockito:mockito-core") {
+		isTransitive = false
+	}
 }
 
-tasks.withType<Test> {
+abstract class MockitoAgentProvider : CommandLineArgumentProvider {
+
+	@get:Classpath
+	abstract val agentJar: ConfigurableFileCollection
+
+	override fun asArguments(): Iterable<String> =
+		listOf("-javaagent:${agentJar.singleFile.absolutePath}")
+}
+
+tasks.withType<Test>().configureEach {
 	useJUnitPlatform()
+
+	jvmArgumentProviders.add(
+		objects.newInstance<MockitoAgentProvider>().apply {
+			agentJar.from(mockitoAgent)
+		}
+	)
 }
