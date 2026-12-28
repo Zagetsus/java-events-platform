@@ -1,0 +1,25 @@
+#!/bin/sh
+
+subject=$(git stripspace --strip-comments < "$1" | sed -n '1p')
+
+case "$subject" in
+    "Merge "*|"Revert "*|"fixup! "*|"squash! "*|"amend! "*)
+        exit 0
+        ;;
+esac
+
+pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([A-Za-z0-9][A-Za-z0-9._/-]*\))?!?: [^[:space:]].*$'
+
+if printf '%s\n' "$subject" | LC_ALL=C grep -Eq "$pattern"; then
+    exit 0
+fi
+
+printf '\nERROR: Invalid Conventional Commit message.\n\n' >&2
+printf 'Expected: type(scope): description\n' >&2
+printf 'Received: %s\n\n' "$subject" >&2
+printf 'Examples:\n' >&2
+printf '  feat(event): add event cancellation\n' >&2
+printf '  fix(registration): prevent duplicate registrations\n' >&2
+printf '  docs(ADR): document architectural decision\n\n' >&2
+
+exit 1

@@ -2,3 +2,5 @@
 
 # Windows Gradle launcher
 /gradlew.bat text eol=crlf
+
+.githooks/* text eol=lf
