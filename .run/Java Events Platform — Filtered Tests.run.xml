@@ -1,0 +1,17 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Java Events Platform — Filtered Tests" type="ShConfigurationType">
+    <option name="SCRIPT_TEXT" value="bash -c 'classes=(); while IFS= read -r file; do name=${file#src/test/java/}; name=${name%.java}; classes+=(&quot;${name//\//.}&quot;); done &lt; &lt;(find src/test/java -type f \( -name &quot;*Test.java&quot; -o -name &quot;*Tests.java&quot; \) | sort); PS3=&quot;Select a test suite: &quot;; select choice in &quot;All tests&quot; &quot;${classes[@]##*.}&quot; &quot;Exit&quot;; do case &quot;$choice&quot; in &quot;All tests&quot;) exec ./gradlew test ;; &quot;Exit&quot;) exit 0 ;; &quot;&quot;) echo &quot;Invalid selection&quot; ;; *) exec ./gradlew test --tests &quot;${classes[$((10#$REPLY - 2))]}&quot; ;; esac; done'" />
+    <option name="INDEPENDENT_SCRIPT_PATH" value="false" />
+    <option name="SCRIPT_PATH" value="$PROJECT_DIR$/gradlew" />
+    <option name="SCRIPT_OPTIONS" value="test --tests &quot;$Prompt$&quot;" />
+    <option name="INDEPENDENT_SCRIPT_WORKING_DIRECTORY" value="false" />
+    <option name="SCRIPT_WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <option name="INDEPENDENT_INTERPRETER_PATH" value="false" />
+    <option name="INTERPRETER_PATH" value="$PROJECT_DIR$/../../../../bin/sh" />
+    <option name="INTERPRETER_OPTIONS" value="" />
+    <option name="EXECUTE_IN_TERMINAL" value="true" />
+    <option name="EXECUTE_SCRIPT_FILE" value="false" />
+    <envs />
+    <method v="2" />
+  </configuration>
+</component>
