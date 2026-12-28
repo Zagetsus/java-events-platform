@@ -1,6 +1,8 @@
 package io.github.zagetsus.events.registration.infrastructure.adapter.in.web;
 
 import io.github.zagetsus.events.registration.application.exception.RegistrationRejectedException;
+import io.github.zagetsus.events.registration.application.port.in.CancelRegistrationCommand;
+import io.github.zagetsus.events.registration.application.port.in.CancelRegistrationUseCase;
 import io.github.zagetsus.events.registration.application.port.in.RegisterParticipantCommand;
 import io.github.zagetsus.events.registration.application.port.in.RegisterParticipantUseCase;
 import io.github.zagetsus.events.registration.domain.exception.InvalidRegistrationException;
@@ -21,6 +23,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -34,9 +37,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class RegistrationController {
 
     private final RegisterParticipantUseCase registerParticipantUseCase;
+    private final CancelRegistrationUseCase cancelRegistrationUseCase;
 
-    public RegistrationController(RegisterParticipantUseCase registerParticipantUseCase) {
+    public RegistrationController(
+            RegisterParticipantUseCase registerParticipantUseCase,
+            CancelRegistrationUseCase cancelRegistrationUseCase) {
         this.registerParticipantUseCase = registerParticipantUseCase;
+        this.cancelRegistrationUseCase = cancelRegistrationUseCase;
     }
 
     @PostMapping
@@ -118,6 +125,44 @@ public class RegistrationController {
         return ResponseEntity.created(location).body(new RegisterParticipantResponse(registrationId));
     }
 
+    @DeleteMapping("/{registrationId}")
+    @Operation(summary = "Cancel a registration", description = """
+                Cancels a confirmed registration before the event starts,
+                releasing an available spot while preserving registration history.
+                """)
+    @ApiResponses({
+        @ApiResponse(responseCode = "204", description = "Registration successfully cancelled", content = @Content),
+        @ApiResponse(
+                responseCode = "400",
+                description = "Invalid request identifiers",
+                content =
+                        @Content(
+                                mediaType = "application/problem+json",
+                                schema = @Schema(implementation = ProblemDetail.class))),
+        @ApiResponse(
+                responseCode = "404",
+                description = "Event or registration not found",
+                content =
+                        @Content(
+                                mediaType = "application/problem+json",
+                                schema = @Schema(implementation = ProblemDetail.class))),
+        @ApiResponse(
+                responseCode = "409",
+                description = "Registration cancellation is not allowed",
+                content =
+                        @Content(
+                                mediaType = "application/problem+json",
+                                schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    public ResponseEntity<Void> cancel(
+            @Parameter(description = "Unique identifier of the event") @PathVariable("eventId") UUID eventId,
+            @Parameter(description = "Unique identifier of the registration") @PathVariable("registrationId")
+                    UUID registrationId) {
+        cancelRegistrationUseCase.execute(new CancelRegistrationCommand(eventId, registrationId));
+
+        return ResponseEntity.noContent().build();
+    }
+
     @ExceptionHandler(InvalidRegistrationException.class)
     public ProblemDetail handleInvalidRegistration(InvalidRegistrationException exception) {
         var problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
@@ -130,13 +175,20 @@ public class RegistrationController {
     @ExceptionHandler(RegistrationRejectedException.class)
     public ProblemDetail handleRegistrationRejected(RegistrationRejectedException exception) {
         var status = switch (exception.getReason()) {
-            case EVENT_NOT_FOUND -> HttpStatus.NOT_FOUND;
-            case EVENT_NOT_OPEN, DUPLICATE_REGISTRATION, CAPACITY_REACHED -> HttpStatus.CONFLICT;
+            case EVENT_NOT_FOUND, REGISTRATION_NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case EVENT_NOT_OPEN, DUPLICATE_REGISTRATION, CAPACITY_REACHED, CANCELLATION_NOT_ALLOWED ->
+                HttpStatus.CONFLICT;
+        };
+
+        var title = switch (exception.getReason()) {
+            case EVENT_NOT_FOUND -> "Event not found";
+            case REGISTRATION_NOT_FOUND -> "Registration not found";
+            default -> "Registration rejected";
         };
 
         var problem = ProblemDetail.forStatusAndDetail(status, exception.getMessage());
 
-        problem.setTitle(status == HttpStatus.NOT_FOUND ? "Event not found" : "Registration rejected");
+        problem.setTitle(title);
         problem.setProperty("reason", exception.getReason().name());
 
         return problem;

@@ -2,6 +2,7 @@ package io.github.zagetsus.events.registration.domain.model;
 
 import io.github.zagetsus.events.registration.domain.exception.InvalidRegistrationException;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 public class Registration {
@@ -13,12 +14,12 @@ public class Registration {
 
     private RegistrationStatus status;
 
-    private Registration(UUID id, UUID eventId, UUID participantId, Instant registeredAt) {
+    private Registration(UUID id, UUID eventId, UUID participantId, Instant registeredAt, RegistrationStatus status) {
         this.id = id;
         this.eventId = eventId;
         this.participantId = participantId;
         this.registeredAt = registeredAt;
-        this.status = RegistrationStatus.CONFIRMED;
+        this.status = status;
     }
 
     public static Registration confirm(UUID id, UUID eventId, UUID participantId, Instant now) {
@@ -38,7 +39,7 @@ public class Registration {
             throw new InvalidRegistrationException("Registration timestamp is required");
         }
 
-        return new Registration(id, eventId, participantId, now);
+        return new Registration(id, eventId, participantId, now, RegistrationStatus.CONFIRMED);
     }
 
     public void cancel(Instant eventStartsAt, Instant now) {
@@ -75,5 +76,15 @@ public class Registration {
 
     public RegistrationStatus getStatus() {
         return status;
+    }
+
+    public static Registration rehydrate(
+            UUID id, UUID eventId, UUID participantId, Instant registeredAt, RegistrationStatus status) {
+        return new Registration(
+                Objects.requireNonNull(id),
+                Objects.requireNonNull(eventId),
+                Objects.requireNonNull(participantId),
+                Objects.requireNonNull(registeredAt),
+                Objects.requireNonNull(status));
     }
 }

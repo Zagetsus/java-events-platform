@@ -97,4 +97,16 @@ class OpenApiConfigurationTest {
                         .exists())
                 .andExpect(jsonPath(conflictExamples + "['Capacity reached']").exists());
     }
+
+    @Test
+    void shouldDocumentRegistrationCancellationOperation() throws Exception {
+        var operation = "$.paths['/api/v1/events/{eventId}/registrations/{registrationId}'].delete";
+
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(operation + ".responses['204']").exists())
+                .andExpect(jsonPath(operation + ".responses['400']").exists())
+                .andExpect(jsonPath(operation + ".responses['404']").exists())
+                .andExpect(jsonPath(operation + ".responses['409']").exists());
+    }
 }

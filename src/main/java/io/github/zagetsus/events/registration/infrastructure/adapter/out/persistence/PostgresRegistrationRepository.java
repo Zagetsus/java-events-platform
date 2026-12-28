@@ -2,8 +2,10 @@ package io.github.zagetsus.events.registration.infrastructure.adapter.out.persis
 
 import io.github.zagetsus.events.registration.application.port.out.RegistrationRepository;
 import io.github.zagetsus.events.registration.domain.model.Registration;
+import io.github.zagetsus.events.registration.domain.model.RegistrationStatus;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -70,5 +72,49 @@ public class PostgresRegistrationRepository implements RegistrationRepository {
                 WHERE event_id = :eventId
                     AND status = 'CONFIRMED'
                 """).param("eventId", eventId).query(Long.class).single();
+    }
+
+    @Override
+    public Optional<Registration> findByIdAndEventId(UUID registrationId, UUID eventId) {
+        return jdbcClient
+                .sql("""
+            SELECT id,
+                   event_id,
+                   participant_id,
+                   registered_at,
+                   status
+            FROM registrations
+            WHERE id = :registrationId
+                AND event_id = :eventId
+            """)
+                .param("registrationId", registrationId)
+                .param("eventId", eventId)
+                .query((rs, _) -> Registration.rehydrate(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("event_id", UUID.class),
+                        rs.getObject("participant_id", UUID.class),
+                        rs.getObject("registered_at", OffsetDateTime.class).toInstant(),
+                        RegistrationStatus.valueOf(rs.getString("status"))))
+                .optional();
+    }
+
+    @Override
+    public void updateStatus(Registration registration) {
+        var updatedRows = jdbcClient
+                .sql("""
+            UPDATE registrations
+            SET status = :status
+            WHERE id = :id
+                AND event_id = :eventId
+                AND status = 'CONFIRMED'
+            """)
+                .param("id", registration.getId())
+                .param("eventId", registration.getEventId())
+                .param("status", registration.getStatus().name())
+                .update();
+
+        if (updatedRows != 1) {
+            throw new IllegalStateException("Registration status could not be updated");
+        }
     }
 }

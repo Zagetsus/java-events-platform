@@ -6,7 +6,9 @@ public class RegistrationRejectedException extends RuntimeException {
         EVENT_NOT_FOUND,
         EVENT_NOT_OPEN,
         DUPLICATE_REGISTRATION,
-        CAPACITY_REACHED
+        CAPACITY_REACHED,
+        REGISTRATION_NOT_FOUND,
+        CANCELLATION_NOT_ALLOWED
     }
 
     private final Reason reason;

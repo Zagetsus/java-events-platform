@@ -1,8 +1,10 @@
 package io.github.zagetsus.events.registration.infrastructure.config;
 
+import io.github.zagetsus.events.registration.application.port.in.CancelRegistrationUseCase;
 import io.github.zagetsus.events.registration.application.port.in.RegisterParticipantUseCase;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationEventRepository;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationRepository;
+import io.github.zagetsus.events.registration.application.usecase.CancelRegistrationService;
 import io.github.zagetsus.events.registration.application.usecase.RegisterParticipantService;
 import java.time.Clock;
 import java.util.Objects;
@@ -29,5 +31,20 @@ public class RegistrationConfiguration {
         transactionTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRED);
 
         return command -> Objects.requireNonNull(transactionTemplate.execute(_ -> service.execute(command)));
+    }
+
+    @Bean
+    public CancelRegistrationUseCase cancelRegistrationUseCase(
+            RegistrationEventRepository eventRepository,
+            RegistrationRepository registrationRepository,
+            Clock clock,
+            PlatformTransactionManager transactionManager) {
+        var service = new CancelRegistrationService(eventRepository, registrationRepository, clock);
+
+        var transactionTemplate = new TransactionTemplate(transactionManager);
+
+        transactionTemplate.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+
+        return command -> transactionTemplate.executeWithoutResult(_ -> service.execute(command));
     }
 }

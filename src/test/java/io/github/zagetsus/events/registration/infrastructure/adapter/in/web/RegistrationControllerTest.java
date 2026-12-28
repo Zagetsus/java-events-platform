@@ -1,11 +1,14 @@
 package io.github.zagetsus.events.registration.infrastructure.adapter.in.web;
 
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import io.github.zagetsus.events.registration.application.exception.RegistrationRejectedException;
 import io.github.zagetsus.events.registration.application.exception.RegistrationRejectedException.Reason;
+import io.github.zagetsus.events.registration.application.port.in.CancelRegistrationCommand;
+import io.github.zagetsus.events.registration.application.port.in.CancelRegistrationUseCase;
 import io.github.zagetsus.events.registration.application.port.in.RegisterParticipantCommand;
 import io.github.zagetsus.events.registration.application.port.in.RegisterParticipantUseCase;
 import io.github.zagetsus.events.registration.domain.exception.InvalidRegistrationException;
@@ -36,11 +39,16 @@ class RegistrationControllerTest {
             }
             """.formatted(PARTICIPANT_ID);
 
+    private static final String CANCELLATION_ENDPOINT = ENDPOINT + "/{registrationId}";
+
     @Autowired
     private MockMvc mockMvc;
 
     @MockitoBean
     private RegisterParticipantUseCase registerParticipantUseCase;
+
+    @MockitoBean
+    private CancelRegistrationUseCase cancelRegistrationUseCase;
 
     @Test
     void shouldRegisterParticipant() throws Exception {
@@ -127,6 +135,50 @@ class RegistrationControllerTest {
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.title").value("Invalid registration"))
                 .andExpect(jsonPath("$.detail").value("Invalid registration data"));
+    }
+
+    @Test
+    void shouldCancelRegistration() throws Exception {
+        mockMvc.perform(delete(CANCELLATION_ENDPOINT, EVENT_ID, REGISTRATION_ID))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        verify(cancelRegistrationUseCase).execute(new CancelRegistrationCommand(EVENT_ID, REGISTRATION_ID));
+    }
+
+    @Test
+    void shouldRejectInvalidRegistrationIdentifier() throws Exception {
+        mockMvc.perform(delete(CANCELLATION_ENDPOINT, EVENT_ID, "invalid-id"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        verifyNoInteractions(cancelRegistrationUseCase);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"EVENT_NOT_FOUND,Event not found", "REGISTRATION_NOT_FOUND,Registration not found"})
+    void shouldReturnNotFoundWhenCancellingRegistration(Reason reason, String title) throws Exception {
+        doThrow(new RegistrationRejectedException(reason, title))
+                .when(cancelRegistrationUseCase)
+                .execute(new CancelRegistrationCommand(EVENT_ID, REGISTRATION_ID));
+
+        mockMvc.perform(delete(CANCELLATION_ENDPOINT, EVENT_ID, REGISTRATION_ID))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.title").value(title))
+                .andExpect(jsonPath("$.reason").value(reason.name()));
+    }
+
+    @Test
+    void shouldReturnConflictWhenCancellationIsNotAllowed() throws Exception {
+        doThrow(new RegistrationRejectedException(
+                        Reason.CANCELLATION_NOT_ALLOWED, "Registration cancellation is not allowed"))
+                .when(cancelRegistrationUseCase)
+                .execute(new CancelRegistrationCommand(EVENT_ID, REGISTRATION_ID));
+
+        mockMvc.perform(delete(CANCELLATION_ENDPOINT, EVENT_ID, REGISTRATION_ID))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.reason").value("CANCELLATION_NOT_ALLOWED"));
     }
 
     private MockHttpServletRequestBuilder validRequest() {

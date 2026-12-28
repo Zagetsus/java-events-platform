@@ -7,9 +7,12 @@ import io.github.zagetsus.events.event.application.port.out.EventRepository;
 import io.github.zagetsus.events.event.domain.model.Event;
 import io.github.zagetsus.events.registration.application.exception.RegistrationRejectedException;
 import io.github.zagetsus.events.registration.application.exception.RegistrationRejectedException.Reason;
+import io.github.zagetsus.events.registration.application.port.in.CancelRegistrationCommand;
+import io.github.zagetsus.events.registration.application.port.in.CancelRegistrationUseCase;
 import io.github.zagetsus.events.registration.application.port.in.RegisterParticipantCommand;
 import io.github.zagetsus.events.registration.application.port.in.RegisterParticipantUseCase;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationRepository;
+import io.github.zagetsus.events.registration.domain.model.RegistrationStatus;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -23,6 +26,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -33,10 +37,13 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 @SpringBootTest
 @Import(PostgresTestConfiguration.class)
-class RegisterParticipantServiceIntegrationTest {
+class RegistrationIntegrationTest {
 
     @Autowired
     private RegisterParticipantUseCase registerParticipantUseCase;
+
+    @Autowired
+    private CancelRegistrationUseCase cancelRegistrationUseCase;
 
     @Autowired
     private RegistrationRepository registrationRepository;
@@ -86,7 +93,7 @@ class RegisterParticipantServiceIntegrationTest {
                 .mapToObj(_ -> new RegisterParticipantCommand(eventId, UUID.randomUUID()))
                 .toList();
 
-        var results = executeConcurrently(commands);
+        var results = executeConcurrently(commands, registerParticipantUseCase::execute);
 
         assertEquals(3L, results.stream().filter(Optional::isEmpty).count());
 
@@ -109,7 +116,7 @@ class RegisterParticipantServiceIntegrationTest {
 
         var commands = Collections.nCopies(8, new RegisterParticipantCommand(eventId, participantId));
 
-        var results = executeConcurrently(commands);
+        var results = executeConcurrently(commands, registerParticipantUseCase::execute);
 
         assertEquals(1L, results.stream().filter(Optional::isEmpty).count());
 
@@ -121,6 +128,71 @@ class RegisterParticipantServiceIntegrationTest {
                         .count());
 
         assertEquals(1L, registrationRepository.countConfirmedRegistrations(eventId));
+    }
+
+    @Test
+    void shouldReleaseCapacityAndPreserveRegistrationHistory() {
+        var eventId = persistEvent(1);
+        var participantId = UUID.randomUUID();
+
+        var registrationId = registerParticipantUseCase.execute(new RegisterParticipantCommand(eventId, participantId));
+
+        cancelRegistrationUseCase.execute(new CancelRegistrationCommand(eventId, registrationId));
+
+        assertEquals(0L, registrationRepository.countConfirmedRegistrations(eventId));
+
+        var cancelled = registrationRepository
+                .findByIdAndEventId(registrationId, eventId)
+                .orElseThrow();
+
+        assertEquals(RegistrationStatus.CANCELLED, cancelled.getStatus());
+
+        var newRegistrationId =
+                registerParticipantUseCase.execute(new RegisterParticipantCommand(eventId, participantId));
+
+        assertNotEquals(registrationId, newRegistrationId);
+        assertEquals(1L, registrationRepository.countConfirmedRegistrations(eventId));
+    }
+
+    @Test
+    void shouldRejectCancellationOfRegistrationBelongingToAnotherEvent() {
+        var eventId = persistEvent(1);
+        var anotherEventId = persistEvent(1);
+
+        var registrationId =
+                registerParticipantUseCase.execute(new RegisterParticipantCommand(eventId, UUID.randomUUID()));
+
+        var exception = assertThrows(
+                RegistrationRejectedException.class,
+                () -> cancelRegistrationUseCase.execute(new CancelRegistrationCommand(anotherEventId, registrationId)));
+
+        assertEquals(Reason.REGISTRATION_NOT_FOUND, exception.getReason());
+        assertEquals(1L, registrationRepository.countConfirmedRegistrations(eventId));
+    }
+
+    @Test
+    void shouldPreventConcurrentCancellationOfSameRegistration()
+            throws InterruptedException, ExecutionException, TimeoutException {
+
+        var eventId = persistEvent(1);
+
+        var registrationId =
+                registerParticipantUseCase.execute(new RegisterParticipantCommand(eventId, UUID.randomUUID()));
+
+        var commands = Collections.nCopies(2, new CancelRegistrationCommand(eventId, registrationId));
+
+        var results = executeConcurrently(commands, cancelRegistrationUseCase::execute);
+
+        assertEquals(1L, results.stream().filter(Optional::isEmpty).count());
+
+        assertEquals(
+                1L,
+                results.stream()
+                        .flatMap(Optional::stream)
+                        .filter(reason -> reason == Reason.CANCELLATION_NOT_ALLOWED)
+                        .count());
+
+        assertEquals(0L, registrationRepository.countConfirmedRegistrations(eventId));
     }
 
     private UUID persistEvent(int capacity) {
@@ -140,7 +212,7 @@ class RegisterParticipantServiceIntegrationTest {
         return event.getId();
     }
 
-    private List<Optional<Reason>> executeConcurrently(List<RegisterParticipantCommand> commands)
+    private <T> List<Optional<Reason>> executeConcurrently(List<T> commands, Consumer<T> operation)
             throws InterruptedException, ExecutionException, TimeoutException {
 
         var ready = new CountDownLatch(commands.size());
@@ -158,7 +230,7 @@ class RegisterParticipantServiceIntegrationTest {
                             throw new IllegalStateException("Concurrency test start timed out");
                         }
 
-                        return attemptRegistration(command);
+                        return attemptOperation(() -> operation.accept(command));
                     }));
                 }
 
@@ -180,9 +252,9 @@ class RegisterParticipantServiceIntegrationTest {
         }
     }
 
-    private Optional<Reason> attemptRegistration(RegisterParticipantCommand command) {
+    private Optional<Reason> attemptOperation(Runnable operation) {
         try {
-            registerParticipantUseCase.execute(command);
+            operation.run();
 
             return Optional.empty();
         } catch (RegistrationRejectedException exception) {
