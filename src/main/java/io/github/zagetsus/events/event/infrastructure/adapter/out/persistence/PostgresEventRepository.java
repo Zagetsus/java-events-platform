@@ -1,23 +1,19 @@
 package io.github.zagetsus.events.event.infrastructure.adapter.out.persistence;
 
-import io.github.zagetsus.events.event.application.port.out.EventRepository;
-import io.github.zagetsus.events.event.domain.model.Event;
-
 import io.github.zagetsus.events.event.application.model.EventDetails;
 import io.github.zagetsus.events.event.application.port.out.EventQueryRepository;
+import io.github.zagetsus.events.event.application.port.out.EventRepository;
+import io.github.zagetsus.events.event.domain.model.Event;
 import io.github.zagetsus.events.event.domain.model.EventStatus;
-
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
-
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-import java.time.ZoneOffset;
-
 @Repository
-public class PostgresEventRepository implements EventRepository, EventQueryRepository  {
+public class PostgresEventRepository implements EventRepository, EventQueryRepository {
 
     private final JdbcClient jdbcClient;
 
@@ -27,7 +23,8 @@ public class PostgresEventRepository implements EventRepository, EventQueryRepos
 
     @Override
     public void save(Event event) {
-        jdbcClient.sql("""
+        jdbcClient
+                .sql("""
                 INSERT INTO events (
                     id,
                     organizer_id,
@@ -56,7 +53,8 @@ public class PostgresEventRepository implements EventRepository, EventQueryRepos
 
     @Override
     public Optional<EventDetails> findById(UUID eventId) {
-        return jdbcClient.sql("""
+        return jdbcClient
+                .sql("""
             SELECT id,
                    organizer_id,
                    title,
@@ -71,11 +69,9 @@ public class PostgresEventRepository implements EventRepository, EventQueryRepos
                         rs.getObject("id", UUID.class),
                         rs.getObject("organizer_id", UUID.class),
                         rs.getString("title"),
-                        rs.getObject("starts_at", OffsetDateTime.class)
-                                .toInstant(),
+                        rs.getObject("starts_at", OffsetDateTime.class).toInstant(),
                         rs.getInt("capacity"),
-                        EventStatus.valueOf(rs.getString("status"))
-                ))
+                        EventStatus.valueOf(rs.getString("status"))))
                 .optional();
     }
 }

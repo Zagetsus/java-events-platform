@@ -1,7 +1,11 @@
 package io.github.zagetsus.events.infrastructure.config;
 
-import io.github.zagetsus.events.PostgresTestConfiguration;
+import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import io.github.zagetsus.events.PostgresTestConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -9,11 +13,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
-
-import static org.hamcrest.Matchers.containsInAnyOrder;
-import static org.hamcrest.Matchers.containsString;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -27,14 +26,10 @@ class OpenApiConfigurationTest {
     void shouldExposeOpenApiDocumentation() throws Exception {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
-                .andExpect(content().contentTypeCompatibleWith(
-                        MediaType.APPLICATION_JSON
-                ))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.openapi").exists())
-                .andExpect(jsonPath("$.info.title")
-                        .value("Java Events Platform"))
-                .andExpect(jsonPath("$.info.version")
-                        .value("v1"));
+                .andExpect(jsonPath("$.info.title").value("Java Events Platform"))
+                .andExpect(jsonPath("$.info.version").value("v1"));
     }
 
     @Test
@@ -43,16 +38,13 @@ class OpenApiConfigurationTest {
 
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath(operation + ".summary")
-                        .value("Create an event"))
-                .andExpect(jsonPath(operation + ".responses['201']")
-                        .exists())
+                .andExpect(jsonPath(operation + ".summary").value("Create an event"))
+                .andExpect(jsonPath(operation + ".responses['201']").exists())
                 .andExpect(jsonPath(operation + ".responses['201'].headers.Location")
                         .exists())
                 .andExpect(jsonPath(operation + ".responses['400'].content['application/problem+json']")
                         .exists())
-                .andExpect(jsonPath(operation + ".responses['200']")
-                        .doesNotExist());
+                .andExpect(jsonPath(operation + ".responses['200']").doesNotExist());
     }
 
     @Test
@@ -61,14 +53,10 @@ class OpenApiConfigurationTest {
 
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath(operation + ".summary")
-                        .value("Get an event by ID"))
-                .andExpect(jsonPath(operation + ".responses['200']")
-                        .exists())
-                .andExpect(jsonPath(operation + ".responses['400']")
-                        .exists())
-                .andExpect(jsonPath(operation + ".responses['404']")
-                        .exists());
+                .andExpect(jsonPath(operation + ".summary").value("Get an event by ID"))
+                .andExpect(jsonPath(operation + ".responses['200']").exists())
+                .andExpect(jsonPath(operation + ".responses['400']").exists())
+                .andExpect(jsonPath(operation + ".responses['404']").exists());
     }
 
     @Test
@@ -76,31 +64,17 @@ class OpenApiConfigurationTest {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.components.schemas.CreateEventRequest.required")
-                        .value(containsInAnyOrder(
-                                "organizerId",
-                                "title",
-                                "startsAt",
-                                "capacity"
-                        )))
+                        .value(containsInAnyOrder("organizerId", "title", "startsAt", "capacity")))
                 .andExpect(jsonPath("$.components.schemas.GetEventResponse.properties.status.enum")
-                        .value(containsInAnyOrder(
-                                "OPEN",
-                                "CANCELLED",
-                                "COMPLETED"
-                        )))
-                .andExpect(jsonPath("$.components.schemas.ProblemDetail")
-                        .exists());
+                        .value(containsInAnyOrder("OPEN", "CANCELLED", "COMPLETED")))
+                .andExpect(jsonPath("$.components.schemas.ProblemDetail").exists());
     }
 
     @Test
     void shouldExposeScalarDocumentation() throws Exception {
         mockMvc.perform(get("/docs"))
                 .andExpect(status().isOk())
-                .andExpect(content().contentTypeCompatibleWith(
-                        MediaType.TEXT_HTML
-                ))
-                .andExpect(content().string(
-                        containsString("/v3/api-docs")
-                ));
+                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
+                .andExpect(content().string(containsString("/v3/api-docs")));
     }
 }

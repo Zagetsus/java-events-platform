@@ -1,7 +1,6 @@
 package io.github.zagetsus.events.registration.domain.model;
 
 import io.github.zagetsus.events.registration.domain.exception.InvalidRegistrationException;
-
 import java.time.Instant;
 import java.util.UUID;
 
@@ -14,12 +13,7 @@ public class Registration {
 
     private RegistrationStatus status;
 
-    private Registration(
-            UUID id,
-            UUID eventId,
-            UUID participantId,
-            Instant registeredAt
-    ) {
+    private Registration(UUID id, UUID eventId, UUID participantId, Instant registeredAt) {
         this.id = id;
         this.eventId = eventId;
         this.participantId = participantId;
@@ -27,34 +21,21 @@ public class Registration {
         this.status = RegistrationStatus.CONFIRMED;
     }
 
-    public static Registration confirm(
-            UUID id,
-            UUID eventId,
-            UUID participantId,
-            Instant now
-    ) {
+    public static Registration confirm(UUID id, UUID eventId, UUID participantId, Instant now) {
         if (id == null) {
-            throw new InvalidRegistrationException(
-                    "Registration ID is required"
-            );
+            throw new InvalidRegistrationException("Registration ID is required");
         }
 
         if (eventId == null) {
-            throw new InvalidRegistrationException(
-                    "Event ID is required"
-            );
+            throw new InvalidRegistrationException("Event ID is required");
         }
 
         if (participantId == null) {
-            throw new InvalidRegistrationException(
-                    "Participant ID is required"
-            );
+            throw new InvalidRegistrationException("Participant ID is required");
         }
 
         if (now == null) {
-            throw new InvalidRegistrationException(
-                    "Registration timestamp is required"
-            );
+            throw new InvalidRegistrationException("Registration timestamp is required");
         }
 
         return new Registration(id, eventId, participantId, now);
@@ -62,21 +43,15 @@ public class Registration {
 
     public void cancel(Instant eventStartsAt, Instant now) {
         if (eventStartsAt == null || now == null) {
-            throw new InvalidRegistrationException(
-                    "Event start date and current timestamp are required"
-            );
+            throw new InvalidRegistrationException("Event start date and current timestamp are required");
         }
 
         if (status != RegistrationStatus.CONFIRMED) {
-            throw new InvalidRegistrationException(
-                    "Only confirmed registrations can be cancelled"
-            );
+            throw new InvalidRegistrationException("Only confirmed registrations can be cancelled");
         }
 
         if (!now.isBefore(eventStartsAt)) {
-            throw new InvalidRegistrationException(
-                    "Registration can only be cancelled before the event starts"
-            );
+            throw new InvalidRegistrationException("Registration can only be cancelled before the event starts");
         }
 
         this.status = RegistrationStatus.CANCELLED;

@@ -4,8 +4,10 @@ import org.gradle.process.CommandLineArgumentProvider
 
 plugins {
 	java
+	checkstyle
 	id("org.springframework.boot") version "4.2.1"
 	id("io.spring.dependency-management") version "1.1.7"
+    id("com.diffplug.spotless") version "8.12.0"
 }
 
 group = "io.github.zagetsus"
@@ -15,6 +17,23 @@ java {
 	toolchain {
 		languageVersion = JavaLanguageVersion.of(25)
 	}
+}
+
+checkstyle {
+	toolVersion = "14.3.0"
+	configFile = file("config/checkstyle/checkstyle.xml")
+	isIgnoreFailures = false
+	maxWarnings = 0
+}
+
+spotless {
+    java {
+        target("src/main/java/**/*.java", "src/test/java/**/*.java")
+
+        palantirJavaFormat("2.103.0")
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
 }
 
 repositories {
@@ -67,4 +86,21 @@ tasks.withType<Test>().configureEach {
 			agentJar.from(mockitoAgent)
 		}
 	)
+}
+
+tasks.register("lint") {
+    group = "verification"
+    description = "Runs Java code quality and formatting checks."
+
+    dependsOn(
+        "checkstyleMain",
+        "checkstyleTest",
+        "spotlessCheck"
+    )
+}
+
+tasks.register("format") {
+    group = "formatting"
+    description = "Formats Java source files."
+    dependsOn("spotlessApply")
 }

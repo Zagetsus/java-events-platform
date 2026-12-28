@@ -6,8 +6,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class JavaEventsPlatformApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(JavaEventsPlatformApplication.class, args);
-	}
-
+    public static void main(String[] args) {
+        SpringApplication.run(JavaEventsPlatformApplication.class, args);
+    }
 }

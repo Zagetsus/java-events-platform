@@ -1,9 +1,16 @@
 package io.github.zagetsus.events.event.infrastructure.adapter.in.web;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
 import com.jayway.jsonpath.JsonPath;
-
 import io.github.zagetsus.events.PostgresTestConfiguration;
-
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -14,16 +21,6 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.Clock;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.UUID;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -45,31 +42,22 @@ class EventControllerTest {
 
     @Test
     void shouldCreateEvent() throws Exception {
-        var body = requestBody(
-                clock.instant().plus(30, ChronoUnit.DAYS),
-                100
-        );
+        var body = requestBody(clock.instant().plus(30, ChronoUnit.DAYS), 100);
 
-        var response = mockMvc.perform(post(BASE_URL)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
+        var response = mockMvc.perform(
+                        post(BASE_URL).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(header().exists(HttpHeaders.LOCATION))
                 .andExpect(jsonPath("$.id").isNotEmpty())
                 .andReturn()
                 .getResponse();
 
-        String eventId = JsonPath.read(
-                response.getContentAsString(),
-                "$.id"
-        );
+        String eventId = JsonPath.read(response.getContentAsString(), "$.id");
 
-        assertEquals(
-                BASE_URL + "/" + eventId,
-                response.getHeader(HttpHeaders.LOCATION)
-        );
+        assertEquals(BASE_URL + "/" + eventId, response.getHeader(HttpHeaders.LOCATION));
 
-        var persistedTitle = jdbcClient.sql("""
+        var persistedTitle = jdbcClient
+                .sql("""
                 SELECT title
                 FROM events
                 WHERE id = :id
@@ -83,55 +71,38 @@ class EventControllerTest {
 
     @Test
     void shouldRejectInvalidCapacity() throws Exception {
-        var body = requestBody(
-                clock.instant().plus(30, ChronoUnit.DAYS),
-                0
-        );
+        var body = requestBody(clock.instant().plus(30, ChronoUnit.DAYS), 0);
 
-        mockMvc.perform(post(BASE_URL)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
+        mockMvc.perform(post(BASE_URL).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
     }
 
     @Test
     void shouldRejectEventStartingInThePast() throws Exception {
-        var body = requestBody(
-                clock.instant().minus(1, ChronoUnit.DAYS),
-                100
-        );
+        var body = requestBody(clock.instant().minus(1, ChronoUnit.DAYS), 100);
 
-        mockMvc.perform(post(BASE_URL)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
+        mockMvc.perform(post(BASE_URL).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.detail")
-                        .value("Event must start in the future"));
+                .andExpect(jsonPath("$.detail").value("Event must start in the future"));
     }
 
     @Test
     void shouldGetEventById() throws Exception {
-        var startsAt = clock.instant()
-                .plus(30, ChronoUnit.DAYS)
-                .truncatedTo(ChronoUnit.SECONDS);
+        var startsAt = clock.instant().plus(30, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
 
         var body = requestBody(startsAt, 100);
 
         String organizerId = JsonPath.read(body, "$.organizerId");
 
-        var creationResponse = mockMvc.perform(post(BASE_URL)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
+        var creationResponse = mockMvc.perform(
+                        post(BASE_URL).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andReturn()
                 .getResponse();
 
-        String eventId = JsonPath.read(
-                creationResponse.getContentAsString(),
-                "$.id"
-        );
+        String eventId = JsonPath.read(creationResponse.getContentAsString(), "$.id");
 
         mockMvc.perform(get(BASE_URL + "/{eventId}", eventId))
                 .andExpect(status().isOk())
@@ -149,13 +120,10 @@ class EventControllerTest {
 
         mockMvc.perform(get(BASE_URL + "/{eventId}", eventId))
                 .andExpect(status().isNotFound())
-                .andExpect(content().contentTypeCompatibleWith(
-                        MediaType.APPLICATION_PROBLEM_JSON
-                ))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.title").value("Event not found"))
-                .andExpect(jsonPath("$.detail")
-                        .value("Event not found: " + eventId));
+                .andExpect(jsonPath("$.detail").value("Event not found: " + eventId));
     }
 
     @Test
@@ -173,11 +141,6 @@ class EventControllerTest {
                     "startsAt": "%s",
                     "capacity": %d
                 }
-                """.formatted(
-                UUID.randomUUID(),
-                TITLE,
-                startsAt,
-                capacity
-        );
+                """.formatted(UUID.randomUUID(), TITLE, startsAt, capacity);
     }
 }

@@ -1,11 +1,15 @@
 package io.github.zagetsus.events.event.infrastructure.adapter.out.persistence;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import io.github.zagetsus.events.PostgresTestConfiguration;
-import io.github.zagetsus.events.event.application.port.out.EventRepository;
-import io.github.zagetsus.events.event.domain.model.Event;
 import io.github.zagetsus.events.event.application.model.EventDetails;
 import io.github.zagetsus.events.event.application.port.out.EventQueryRepository;
-
+import io.github.zagetsus.events.event.application.port.out.EventRepository;
+import io.github.zagetsus.events.event.domain.model.Event;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -13,12 +17,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.util.UUID;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
 @Import(PostgresTestConfiguration.class)
@@ -40,7 +38,8 @@ class PostgresEventRepositoryTest {
 
         eventRepository.save(event);
 
-        var persisted = jdbcClient.sql("""
+        var persisted = jdbcClient
+                .sql("""
                 SELECT id,
                        organizer_id,
                        title,
@@ -55,11 +54,9 @@ class PostgresEventRepositoryTest {
                         rs.getObject("id", UUID.class),
                         rs.getObject("organizer_id", UUID.class),
                         rs.getString("title"),
-                        rs.getObject("starts_at", OffsetDateTime.class)
-                                .toInstant(),
+                        rs.getObject("starts_at", OffsetDateTime.class).toInstant(),
                         rs.getInt("capacity"),
-                        rs.getString("status")
-                ))
+                        rs.getString("status")))
                 .single();
 
         assertAll(
@@ -68,8 +65,7 @@ class PostgresEventRepositoryTest {
                 () -> assertEquals(event.getTitle(), persisted.title()),
                 () -> assertEquals(event.getStartsAt(), persisted.startsAt()),
                 () -> assertEquals(event.getCapacity(), persisted.capacity()),
-                () -> assertEquals(event.getStatus().name(), persisted.status())
-        );
+                () -> assertEquals(event.getStatus().name(), persisted.status()));
     }
 
     @Test
@@ -78,10 +74,7 @@ class PostgresEventRepositoryTest {
 
         eventRepository.save(event);
 
-        assertThrows(
-                DuplicateKeyException.class,
-                () -> eventRepository.save(event)
-        );
+        assertThrows(DuplicateKeyException.class, () -> eventRepository.save(event));
     }
 
     @Test
@@ -96,8 +89,7 @@ class PostgresEventRepositoryTest {
                 event.getTitle(),
                 event.getStartsAt(),
                 event.getCapacity(),
-                event.getStatus()
-        );
+                event.getStatus());
 
         var result = eventQueryRepository.findById(event.getId());
 
@@ -120,18 +112,14 @@ class PostgresEventRepositoryTest {
                 "Past Conference",
                 Instant.parse("2020-02-01T12:00:00Z"),
                 100,
-                Instant.parse("2020-01-01T12:00:00Z")
-        );
+                Instant.parse("2020-01-01T12:00:00Z"));
 
         eventRepository.save(event);
 
         var result = eventQueryRepository.findById(event.getId());
 
         assertTrue(result.isPresent());
-        assertEquals(
-                event.getStartsAt(),
-                result.orElseThrow().startsAt()
-        );
+        assertEquals(event.getStartsAt(), result.orElseThrow().startsAt());
     }
 
     private Event createEvent() {
@@ -141,16 +129,8 @@ class PostgresEventRepositoryTest {
                 "Software Architecture Conference",
                 Instant.parse("2027-01-15T19:00:00Z"),
                 100,
-                Instant.parse("2026-12-27T12:00:00Z")
-        );
+                Instant.parse("2026-12-27T12:00:00Z"));
     }
 
-    private record EventRow(
-            UUID id,
-            UUID organizerId,
-            String title,
-            Instant startsAt,
-            int capacity,
-            String status
-    ) {}
+    private record EventRow(UUID id, UUID organizerId, String title, Instant startsAt, int capacity, String status) {}
 }
