@@ -1,0 +1,5 @@
+#!/bin/sh
+
+printf '\nRunning project verification...\n\n'
+
+exec .githooks/run-gradle check

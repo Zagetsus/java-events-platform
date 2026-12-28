@@ -1,0 +1,15 @@
+#!/bin/sh
+
+if [ -z "${JAVA_HOME:-}" ] && ! command -v java >/dev/null 2>&1; then
+    sdkman_java="${SDKMAN_DIR:-$HOME/.sdkman}/candidates/java/current"
+
+    if [ -x "$sdkman_java/bin/java" ]; then
+        export JAVA_HOME="$sdkman_java"
+        export PATH="$JAVA_HOME/bin:$PATH"
+    else
+        printf 'ERROR: Java not found. Please configure JAVA_HOME.\n' >&2
+        exit 1
+    fi
+fi
+
+exec ./gradlew "$@" --console=plain

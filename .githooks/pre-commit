@@ -1,0 +1,5 @@
+#!/bin/sh
+
+printf '\nRunning code quality checks...\n\n'
+
+exec .githooks/run-gradle lint
