@@ -13,6 +13,8 @@ import io.github.zagetsus.events.registration.application.port.in.RegisterPartic
 import io.github.zagetsus.events.registration.application.port.in.RegisterParticipantUseCase;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationRepository;
 import io.github.zagetsus.events.registration.domain.model.RegistrationStatus;
+import io.github.zagetsus.events.registration.infrastructure.observability.RegistrationObservability;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -50,6 +52,9 @@ class RegistrationIntegrationTest {
 
     @Autowired
     private EventRepository eventRepository;
+
+    @Autowired
+    private MeterRegistry meterRegistry;
 
     @Autowired
     private JdbcClient jdbcClient;
@@ -195,6 +200,55 @@ class RegistrationIntegrationTest {
         assertEquals(0L, registrationRepository.countConfirmedRegistrations(eventId));
     }
 
+    @Test
+    void shouldRecordRegistrationAndCancellationMetrics() {
+        var eventId = persistEvent(1);
+        var participantId = UUID.randomUUID();
+
+        var registrationMetric = RegistrationObservability.OPERATION_METRIC;
+        var lockMetric = RegistrationObservability.EVENT_LOCK_METRIC;
+
+        var confirmedBefore =
+                metricCount(registrationMetric, "operation", "register", "outcome", "success", "reason", "none");
+
+        var rejectedBefore = metricCount(
+                registrationMetric, "operation", "register", "outcome", "rejected", "reason", "duplicate_registration");
+
+        var cancelledBefore =
+                metricCount(registrationMetric, "operation", "cancel", "outcome", "success", "reason", "none");
+
+        var locksBefore = metricCount(lockMetric, "outcome", "acquired");
+
+        var command = new RegisterParticipantCommand(eventId, participantId);
+
+        var registrationId = registerParticipantUseCase.execute(command);
+
+        assertThrows(RegistrationRejectedException.class, () -> registerParticipantUseCase.execute(command));
+
+        cancelRegistrationUseCase.execute(new CancelRegistrationCommand(eventId, registrationId));
+
+        assertEquals(
+                confirmedBefore + 1,
+                metricCount(registrationMetric, "operation", "register", "outcome", "success", "reason", "none"));
+
+        assertEquals(
+                rejectedBefore + 1,
+                metricCount(
+                        registrationMetric,
+                        "operation",
+                        "register",
+                        "outcome",
+                        "rejected",
+                        "reason",
+                        "duplicate_registration"));
+
+        assertEquals(
+                cancelledBefore + 1,
+                metricCount(registrationMetric, "operation", "cancel", "outcome", "success", "reason", "none"));
+
+        assertEquals(locksBefore + 3, metricCount(lockMetric, "outcome", "acquired"));
+    }
+
     private UUID persistEvent(int capacity) {
         var now = Instant.now();
 
@@ -260,5 +314,11 @@ class RegistrationIntegrationTest {
         } catch (RegistrationRejectedException exception) {
             return Optional.of(exception.getReason());
         }
+    }
+
+    private long metricCount(String metric, String... tags) {
+        var timer = meterRegistry.find(metric).tags(tags).timer();
+
+        return timer == null ? 0L : timer.count();
     }
 }

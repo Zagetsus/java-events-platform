@@ -51,6 +51,7 @@ dependencies {
 
 	implementation("org.springframework.boot:spring-boot-starter-jdbc")
 	implementation("org.springframework.boot:spring-boot-starter-flyway")
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
 
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-scalar:3.3.1")
 

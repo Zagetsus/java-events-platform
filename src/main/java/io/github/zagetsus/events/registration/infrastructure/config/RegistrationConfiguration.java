@@ -6,6 +6,7 @@ import io.github.zagetsus.events.registration.application.port.out.RegistrationE
 import io.github.zagetsus.events.registration.application.port.out.RegistrationRepository;
 import io.github.zagetsus.events.registration.application.usecase.CancelRegistrationService;
 import io.github.zagetsus.events.registration.application.usecase.RegisterParticipantService;
+import io.github.zagetsus.events.registration.infrastructure.observability.RegistrationObservability;
 import java.time.Clock;
 import java.util.Objects;
 import org.springframework.context.annotation.Bean;
@@ -22,7 +23,8 @@ public class RegistrationConfiguration {
             RegistrationEventRepository eventRepository,
             RegistrationRepository registrationRepository,
             Clock clock,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            RegistrationObservability observability) {
         var service = new RegisterParticipantService(eventRepository, registrationRepository, clock);
 
         var transactionTemplate = new TransactionTemplate(transactionManager);
@@ -30,7 +32,8 @@ public class RegistrationConfiguration {
         transactionTemplate.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         transactionTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRED);
 
-        return command -> Objects.requireNonNull(transactionTemplate.execute(_ -> service.execute(command)));
+        return command -> observability.observeRegistration(
+                () -> Objects.requireNonNull(transactionTemplate.execute(_ -> service.execute(command))));
     }
 
     @Bean
@@ -38,13 +41,15 @@ public class RegistrationConfiguration {
             RegistrationEventRepository eventRepository,
             RegistrationRepository registrationRepository,
             Clock clock,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            RegistrationObservability observability) {
         var service = new CancelRegistrationService(eventRepository, registrationRepository, clock);
 
         var transactionTemplate = new TransactionTemplate(transactionManager);
 
         transactionTemplate.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
 
-        return command -> transactionTemplate.executeWithoutResult(_ -> service.execute(command));
+        return command -> observability.observeCancellation(
+                () -> transactionTemplate.executeWithoutResult(_ -> service.execute(command)));
     }
 }
