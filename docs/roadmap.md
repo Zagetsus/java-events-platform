@@ -10,16 +10,24 @@
 
 ## Phase 2 — Registration
 
-- [ ] Register participants in events
-- [ ] Prevent duplicate registrations
-- [ ] Enforce event capacity
-- [ ] Handle registration cancellation
+- [x] Register participants in events
+- [x] Prevent duplicate registrations
+- [x] Enforce event capacity
+- [x] Handle registration cancellation
+- [x] Ensure transactional capacity consistency
+- [x] Add registration integration and concurrency tests
 
 ## Phase 3 — Waitlist
 
 - [ ] Add participants to a waitlist when capacity is reached
-- [ ] Promote participants when a spot becomes available
-- [ ] Define waitlist ordering rules
+- [ ] Define deterministic FIFO ordering
+- [ ] Allow participants to withdraw from the waitlist
+- [ ] Automatically promote participants when capacity becomes available
+- [ ] Prevent conflicting registrations and waitlist entries
+- [ ] Handle event cancellation across participation models
+- [ ] Ensure transactional consistency under concurrent operations
+- [ ] Add waitlist integration and concurrency tests
+- [ ] Add waitlist and promotion observability
 
 ## Phase 4 — Distributed workflows
 
@@ -29,7 +37,13 @@
 
 ## Phase 5 — Production readiness
 
-- [ ] Add observability
-- [ ] Add integration tests
-- [ ] Handle concurrency and overbooking scenarios
-- [ ] Containerize the application
+- [x] Establish application observability foundation
+- [x] Establish integration testing infrastructure
+- [x] Establish concurrency and overbooking prevention
+- [x] Establish automated code quality checks
+- [x] Enforce Conventional Commits and Git hooks
+- [ ] Introduce distributed tracing
+- [ ] Configure monitoring dashboards and alerting
+- [ ] Implement CI/CD pipeline
+- [ ] Perform load and stress testing
+- [ ] Define service-level objectives (SLOs)

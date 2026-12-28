@@ -5,7 +5,7 @@ waitlists and event-driven workflows.
 
 ## Status
 
-🚧 Active development — Phase 2: Registration.
+🚧 Active development — Phase 3: Waitlist & Automatic Promotion.
 
 ## Main goals
 
@@ -15,9 +15,29 @@ waitlists and event-driven workflows.
 - Explore concurrency and overbooking prevention
 - Introduce event-driven workflows where they make sense
 
-## Planned stack
+## Technology stack
 
-- Java
+### Current
+
+- Java 25
 - Spring Boot
-- Kafka
+- Gradle
+- PostgreSQL
+- Spring JdbcClient
+- Flyway
+- Docker
+- JUnit
+- Testcontainers
+- Checkstyle & Spotless
+- Spring Boot Actuator & Micrometer
+- OpenAPI & Scalar
+
+### Planned
+
+- Apache Kafka
 - Redis
+- OpenTelemetry
+- Prometheus
+- Grafana
+- Loki
+- Tempo
