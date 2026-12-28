@@ -77,4 +77,24 @@ class OpenApiConfigurationTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
                 .andExpect(content().string(containsString("/v3/api-docs")));
     }
+
+    @Test
+    void shouldDocumentParticipantRegistrationOperation() throws Exception {
+        var operation = "$.paths['/api/v1/events/{eventId}/registrations'].post";
+        var conflictExamples = operation + ".responses['409'].content['application/problem+json'].examples";
+
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(operation + ".requestBody").exists())
+                .andExpect(jsonPath(operation + ".responses['201']").exists())
+                .andExpect(jsonPath(operation + ".responses['201'].headers.Location")
+                        .exists())
+                .andExpect(jsonPath(operation + ".responses['400']").exists())
+                .andExpect(jsonPath(operation + ".responses['404']").exists())
+                .andExpect(jsonPath(operation + ".responses['409']").exists())
+                .andExpect(jsonPath(conflictExamples + "['Event not open']").exists())
+                .andExpect(jsonPath(conflictExamples + "['Duplicate registration']")
+                        .exists())
+                .andExpect(jsonPath(conflictExamples + "['Capacity reached']").exists());
+    }
 }

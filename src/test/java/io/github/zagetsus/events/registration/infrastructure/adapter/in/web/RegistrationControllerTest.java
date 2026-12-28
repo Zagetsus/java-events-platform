@@ -1,0 +1,135 @@
+package io.github.zagetsus.events.registration.infrastructure.adapter.in.web;
+
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import io.github.zagetsus.events.registration.application.exception.RegistrationRejectedException;
+import io.github.zagetsus.events.registration.application.exception.RegistrationRejectedException.Reason;
+import io.github.zagetsus.events.registration.application.port.in.RegisterParticipantCommand;
+import io.github.zagetsus.events.registration.application.port.in.RegisterParticipantUseCase;
+import io.github.zagetsus.events.registration.domain.exception.InvalidRegistrationException;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+@WebMvcTest(RegistrationController.class)
+class RegistrationControllerTest {
+
+    private static final UUID EVENT_ID = UUID.randomUUID();
+    private static final UUID PARTICIPANT_ID = UUID.randomUUID();
+    private static final UUID REGISTRATION_ID = UUID.randomUUID();
+
+    private static final String ENDPOINT = "/api/v1/events/{eventId}/registrations";
+
+    private static final String REQUEST_BODY = """
+            {
+                "participantId": "%s"
+            }
+            """.formatted(PARTICIPANT_ID);
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private RegisterParticipantUseCase registerParticipantUseCase;
+
+    @Test
+    void shouldRegisterParticipant() throws Exception {
+        var command = new RegisterParticipantCommand(EVENT_ID, PARTICIPANT_ID);
+
+        when(registerParticipantUseCase.execute(command)).thenReturn(REGISTRATION_ID);
+
+        mockMvc.perform(validRequest())
+                .andExpect(status().isCreated())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(
+                        header().string("Location", "/api/v1/events/" + EVENT_ID + "/registrations/" + REGISTRATION_ID))
+                .andExpect(jsonPath("$.id").value(REGISTRATION_ID.toString()));
+
+        verify(registerParticipantUseCase).execute(command);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"participantId\":null}", "{\"participantId\":\"invalid-id\"}"})
+    void shouldRejectInvalidRequestBody(String requestBody) throws Exception {
+        mockMvc.perform(post(ENDPOINT, EVENT_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400));
+
+        verifyNoInteractions(registerParticipantUseCase);
+    }
+
+    @Test
+    void shouldRejectInvalidEventIdentifier() throws Exception {
+        mockMvc.perform(post(ENDPOINT, "invalid-id")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(REQUEST_BODY))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400));
+
+        verifyNoInteractions(registerParticipantUseCase);
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenEventDoesNotExist() throws Exception {
+        when(registerParticipantUseCase.execute(new RegisterParticipantCommand(EVENT_ID, PARTICIPANT_ID)))
+                .thenThrow(new RegistrationRejectedException(Reason.EVENT_NOT_FOUND, "Event not found: " + EVENT_ID));
+
+        mockMvc.perform(validRequest())
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.title").value("Event not found"))
+                .andExpect(jsonPath("$.reason").value("EVENT_NOT_FOUND"))
+                .andExpect(jsonPath("$.detail").value("Event not found: " + EVENT_ID));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "EVENT_NOT_OPEN,Event is not open for registrations",
+        "DUPLICATE_REGISTRATION,Participant already has a confirmed registration",
+        "CAPACITY_REACHED,Event capacity has been reached"
+    })
+    void shouldReturnConflictWhenRegistrationIsRejected(Reason reason, String detail) throws Exception {
+        when(registerParticipantUseCase.execute(new RegisterParticipantCommand(EVENT_ID, PARTICIPANT_ID)))
+                .thenThrow(new RegistrationRejectedException(reason, detail));
+
+        mockMvc.perform(validRequest())
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.title").value("Registration rejected"))
+                .andExpect(jsonPath("$.reason").value(reason.name()))
+                .andExpect(jsonPath("$.detail").value(detail));
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenRegistrationIsInvalid() throws Exception {
+        when(registerParticipantUseCase.execute(new RegisterParticipantCommand(EVENT_ID, PARTICIPANT_ID)))
+                .thenThrow(new InvalidRegistrationException("Invalid registration data"));
+
+        mockMvc.perform(validRequest())
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.title").value("Invalid registration"))
+                .andExpect(jsonPath("$.detail").value("Invalid registration data"));
+    }
+
+    private MockHttpServletRequestBuilder validRequest() {
+        return post(ENDPOINT, EVENT_ID).contentType(MediaType.APPLICATION_JSON).content(REQUEST_BODY);
+    }
+}
