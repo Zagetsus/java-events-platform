@@ -25,7 +25,7 @@ public class RegistrationWaitlistParticipationAdapter implements WaitlistPartici
     public Optional<WaitlistEvent> lockById(UUID eventId) {
         return eventRepository
                 .lockById(eventId)
-                .map(event -> new WaitlistEvent(event.id(), event.capacity(), event.open()));
+                .map(event -> new WaitlistEvent(event.id(), event.capacity(), event.open(), event.startsAt()));
     }
 
     @Override

@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.zagetsus.events.registration.application.port.out.RegistrationEvent;
+import io.github.zagetsus.events.registration.application.port.out.RegistrationLifecycleEvents;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationRepository;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationWaitlistRepository;
 import io.github.zagetsus.events.registration.application.port.out.WaitlistCandidate;
@@ -24,8 +25,10 @@ class WaitlistPromotionServiceTest {
 
     private final RegistrationWaitlistRepository waitlistRepository = mock(RegistrationWaitlistRepository.class);
 
+    private final RegistrationLifecycleEvents lifecycleEvents = mock(RegistrationLifecycleEvents.class);
+
     private final WaitlistPromotionService service =
-            new WaitlistPromotionService(registrationRepository, waitlistRepository);
+            new WaitlistPromotionService(registrationRepository, waitlistRepository, lifecycleEvents);
 
     private final UUID eventId = UUID.randomUUID();
     private final UUID entryId = UUID.randomUUID();

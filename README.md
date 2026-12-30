@@ -20,7 +20,7 @@
   <img alt="Spring Boot" src="https://img.shields.io/badge/Spring%20Boot-6DB33F?style=flat-square&logo=springboot&logoColor=white" />
   <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white" />
   <img alt="Gradle" src="https://img.shields.io/badge/Gradle-02303A?style=flat-square&logo=gradle&logoColor=white" />
-  <img alt="Status" src="https://img.shields.io/badge/Phase%203-Completed-238636?style=flat-square" />
+  <img alt="Status" src="https://img.shields.io/badge/Phase%204-Completed-238636?style=flat-square" />
 </p>
 
 <p align="center">
@@ -49,15 +49,20 @@ concrete architectural requirements.
 
 Phase 3 — Waitlist & Automatic Promotion has been completed.
 
-The next development phase will focus on distributed workflows and
-asynchronous domain event processing.
+Phase 4 — Distributed Workflows is complete. Kafka infrastructure
+and transactional outbox recording are implemented. Business operations
+commit independently of broker availability. An
+[optional polling relay](docs/operations/messaging.md) publishes committed
+messages to Kafka. An independently enabled consumer records notifications
+in PostgreSQL. These records represent notification intent only. The
+platform does not send email, SMS or push notifications.
 
 | Phase | Scope | Status |
 |-------|-------|--------|
 | 1 | Foundation | Completed |
 | 2 | Registration | Completed |
 | 3 | Waitlist & Automatic Promotion | Completed |
-| 4 | Distributed Workflows | Next |
+| 4 | Distributed Workflows | Completed |
 | 5 | Production Readiness | Planned |
 
 See the [project roadmap](docs/roadmap.md) for detailed milestones.
@@ -88,11 +93,20 @@ See the [project roadmap](docs/roadmap.md) for detailed milestones.
 - Independent participation lifecycles
 - Consistent invalidation during event cancellation
 
+### Messaging
+
+- Local Apache Kafka broker in KRaft mode
+- Seven versioned integration event contracts
+- Atomic PostgreSQL outbox writes for event, registration and waitlist workflows
+- Idempotent notification persistence with a transactional inbox
+- Acknowledged dead-letter publication for invalid integration records
+
 ### Observability
 
 - Spring Boot Actuator management endpoints
 - Application health information
 - Business operation metrics
+- [Messaging metrics](docs/operations/observability.md#messaging-metrics) for backlog, publication, inbox processing and dead letters
 - Event lock acquisition metrics
 - Transaction-aware promotion counter
 - Structured logging
@@ -126,6 +140,8 @@ and the Architecture Decision Records for further details.
 | PostgreSQL | Transactional database |
 | Spring JdbcClient | Explicit JDBC persistence |
 | Flyway | Database schema migrations |
+| Spring Data Redis | Optional event details cache |
+| Apache Kafka & Spring Kafka | Local broker and client infrastructure |
 
 ### Development & Quality
 
@@ -136,7 +152,7 @@ and the Architecture Decision Records for further details.
 | Docker | Local infrastructure |
 | JUnit | Automated testing |
 | Mockito | Test doubles |
-| Testcontainers | PostgreSQL integration testing |
+| Testcontainers | PostgreSQL, Redis and Kafka integration testing |
 | Checkstyle | Static code quality checks |
 | Spotless | Source code formatting |
 
@@ -152,8 +168,6 @@ and the Architecture Decision Records for further details.
 
 ### Planned Technologies
 
-- Apache Kafka
-- Redis
 - OpenTelemetry
 - Prometheus
 - Grafana
@@ -183,6 +197,27 @@ make run
 ```
 
 Flyway applies the database migrations during application startup.
+
+### Optional Event Query Cache
+
+Compose starts Redis 7.4 Alpine on `127.0.0.1:6379`. The cache is disabled
+by default. After `make up`, enable it with the following command.
+
+```bash
+EVENT_CACHE_ENABLED=true EVENT_CACHE_TTL=30s make run
+```
+
+Set `REDIS_HOST` and `REDIS_PORT` to override localhost and 6379.
+Connection and command timeouts default to 500 ms each
+(`spring.data.redis.connect-timeout` and `spring.data.redis.timeout`).
+Redis is excluded from application health because it is optional.
+
+Only `GET /api/v1/events/{eventId}` uses cached details. Transactional
+reads bypass Redis. Misses, corrupt JSON and Redis outages fall back to
+PostgreSQL. Missing events are never cached. Cancellation evicts after
+commit. A failed eviction or a concurrent stale fill may temporarily
+return OPEN after cancellation. TTL runs from the last fill.
+See [ADR-0009](docs/architecture/ADR/0009-adopt-redis-for-event-query-caching.md) for limitations.
 
 ### API Documentation
 
@@ -217,6 +252,7 @@ The Makefile provides a consistent interface for common development tasks.
 | `make format` | Format source code |
 | `make lint` | Run code quality checks |
 | `make test` | Execute automated tests |
+| `make e2e` | Run [distributed workflow tests](docs/operations/messaging.md#distributed-workflow-testing) |
 | `make check` | Run full Gradle verification |
 | `make verify` | Format and verify the project |
 | `make up` | Start local infrastructure |
@@ -230,8 +266,8 @@ The Makefile provides a consistent interface for common development tasks.
 make verify
 ```
 
-Docker must be running to execute PostgreSQL integration tests
-through Testcontainers.
+Docker must be running for PostgreSQL, Redis and Kafka integration tests.
+Testcontainers starts isolated instances independently of Docker Compose.
 
 ## Documentation
 
@@ -243,11 +279,21 @@ through Testcontainers.
 - [ADR-0002 — Adopt PostgreSQL and JDBC Persistence](docs/architecture/ADR/0002-adopt-postgresql-and-jdbc-persistence.md)
 - [ADR-0003 — Ensure Transactional Capacity Consistency](docs/architecture/ADR/0003-ensure-transactional-capacity-consistency.md)
 - [ADR-0004 — Adopt Transactional Waitlist Promotion](docs/architecture/ADR/0004-adopt-transactional-waitlist-promotion.md)
+- [ADR-0005 — Adopt Apache Kafka for Asynchronous Workflows](docs/architecture/ADR/0005-adopt-apache-kafka-for-asynchronous-workflows.md)
+- [ADR-0006 — Adopt Transactional Outbox Pattern](docs/architecture/ADR/0006-adopt-transactional-outbox-pattern.md)
+- [ADR-0007 — Polling Outbox Relay](docs/architecture/ADR/0007-poll-transactional-outbox.md)
+- [ADR-0008 — Transactional Inbox](docs/architecture/ADR/0008-adopt-transactional-inbox.md)
+- [ADR-0009 — Redis Event Query Cache](docs/architecture/ADR/0009-adopt-redis-for-event-query-caching.md)
 
 ### Domain
 
 - [Business Rules](docs/domain/business-rules.md)
 - [Domain Glossary](docs/domain/glossary.md)
+
+### Messaging
+
+- [Integration Event Contracts](docs/messaging/event-contracts.md)
+- [Messaging Infrastructure](docs/operations/messaging.md)
 
 ### Operations
 
@@ -263,7 +309,7 @@ through Testcontainers.
 The platform is under active development and is not yet intended
 for production deployment.
 
-Organizer authorization, asynchronous notifications, distributed tracing,
+Organizer authorization, external notification delivery, distributed tracing,
 centralized monitoring and production deployment workflows are not yet
 fully implemented.
 

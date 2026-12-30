@@ -11,7 +11,10 @@ plugins {
 }
 
 group = "io.github.zagetsus"
-version = "0.1.0"
+version = "0.2.0"
+
+// CVE-2026-159126: remove override when managed by Spring Boot.
+extra["commons-lang3.version"] = "3.22.0"
 
 java {
 	toolchain {
@@ -50,10 +53,13 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
 
 	implementation("org.springframework.boot:spring-boot-starter-jdbc")
+	implementation("org.springframework.boot:spring-boot-starter-data-redis")
 	implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
 
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-scalar:3.3.1")
+
+    implementation("org.springframework.boot:spring-boot-starter-kafka")
 
 	runtimeOnly("org.postgresql:postgresql")
 	runtimeOnly("org.flywaydb:flyway-database-postgresql")
@@ -62,6 +68,8 @@ dependencies {
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
 	testImplementation("org.springframework.boot:spring-boot-testcontainers")
 	testImplementation("org.testcontainers:testcontainers-postgresql")
+    testImplementation("org.springframework.boot:spring-boot-starter-kafka-test")
+    testImplementation("org.testcontainers:testcontainers-kafka")
 
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 

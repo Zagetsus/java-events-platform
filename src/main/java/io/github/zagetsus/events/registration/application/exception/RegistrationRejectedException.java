@@ -5,6 +5,7 @@ public class RegistrationRejectedException extends RuntimeException {
     public enum Reason {
         EVENT_NOT_FOUND,
         EVENT_NOT_OPEN,
+        EVENT_ALREADY_STARTED,
         DUPLICATE_REGISTRATION,
         CAPACITY_REACHED,
         REGISTRATION_NOT_FOUND,

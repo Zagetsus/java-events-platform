@@ -12,12 +12,15 @@ import io.github.zagetsus.events.waitlist.application.exception.WaitlistRejected
 import io.github.zagetsus.events.waitlist.application.exception.WaitlistRejectedException.Reason;
 import io.github.zagetsus.events.waitlist.application.port.in.WithdrawWaitlistCommand;
 import io.github.zagetsus.events.waitlist.application.port.out.WaitlistEvent;
+import io.github.zagetsus.events.waitlist.application.port.out.WaitlistLifecycleEvents;
 import io.github.zagetsus.events.waitlist.application.port.out.WaitlistParticipationRepository;
 import io.github.zagetsus.events.waitlist.application.port.out.WaitlistRepository;
 import io.github.zagetsus.events.waitlist.domain.exception.InvalidWaitlistEntryException;
 import io.github.zagetsus.events.waitlist.domain.model.WaitlistEntry;
 import io.github.zagetsus.events.waitlist.domain.model.WaitlistStatus;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -28,14 +31,18 @@ class WithdrawWaitlistServiceTest {
 
     private final WaitlistRepository waitlistRepository = mock(WaitlistRepository.class);
 
-    private final WithdrawWaitlistService service =
-            new WithdrawWaitlistService(participationRepository, waitlistRepository);
-
     private final UUID eventId = UUID.randomUUID();
     private final UUID participantId = UUID.randomUUID();
 
     private final WaitlistEntry entry =
             WaitlistEntry.join(eventId, participantId, Instant.parse("2026-12-29T12:00:00Z"));
+
+    private final WaitlistLifecycleEvents lifecycleEvents = mock(WaitlistLifecycleEvents.class);
+
+    private final Clock clock = Clock.fixed(Instant.parse("2026-12-29T12:00:00Z"), ZoneOffset.UTC);
+
+    private final WithdrawWaitlistService service =
+            new WithdrawWaitlistService(participationRepository, waitlistRepository, clock, lifecycleEvents);
 
     @Test
     void shouldWithdrawWaitingEntry() {
@@ -109,7 +116,9 @@ class WithdrawWaitlistServiceTest {
     }
 
     private void mockEvent() {
-        when(participationRepository.lockById(eventId)).thenReturn(Optional.of(new WaitlistEvent(eventId, 10, true)));
+        when(participationRepository.lockById(eventId))
+                .thenReturn(Optional.of(
+                        new WaitlistEvent(eventId, 10, true, clock.instant().plusSeconds(1))));
     }
 
     private void mockEntry() {

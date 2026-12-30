@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import io.github.zagetsus.events.event.application.port.in.CreateEventCommand;
+import io.github.zagetsus.events.event.application.port.out.EventLifecycleEvents;
 import io.github.zagetsus.events.event.application.port.out.EventRepository;
 import io.github.zagetsus.events.event.domain.model.Event;
 import io.github.zagetsus.events.event.domain.model.EventStatus;
@@ -26,7 +27,9 @@ class CreateEventServiceTest {
 
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
 
-    private final CreateEventService service = new CreateEventService(eventRepository, clock);
+    private final EventLifecycleEvents lifecycleEvents = mock(EventLifecycleEvents.class);
+
+    private final CreateEventService service = new CreateEventService(eventRepository, clock, lifecycleEvents);
 
     @Test
     void shouldCreateAndPersistEvent() {

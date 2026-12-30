@@ -2,6 +2,7 @@ package io.github.zagetsus.events.waitlist.infrastructure.config;
 
 import io.github.zagetsus.events.waitlist.application.port.in.JoinWaitlistUseCase;
 import io.github.zagetsus.events.waitlist.application.port.in.WithdrawWaitlistUseCase;
+import io.github.zagetsus.events.waitlist.application.port.out.WaitlistLifecycleEvents;
 import io.github.zagetsus.events.waitlist.application.port.out.WaitlistParticipationRepository;
 import io.github.zagetsus.events.waitlist.application.port.out.WaitlistRepository;
 import io.github.zagetsus.events.waitlist.application.usecase.JoinWaitlistService;
@@ -23,10 +24,11 @@ public class WaitlistConfiguration {
             WaitlistParticipationRepository participationRepository,
             WaitlistRepository waitlistRepository,
             Clock clock,
+            WaitlistLifecycleEvents lifecycleEvents,
             PlatformTransactionManager transactionManager,
             WaitlistObservability observability) {
 
-        var service = new JoinWaitlistService(participationRepository, waitlistRepository, clock);
+        var service = new JoinWaitlistService(participationRepository, waitlistRepository, clock, lifecycleEvents);
 
         var transactionTemplate = createTransactionTemplate(transactionManager);
 
@@ -38,10 +40,12 @@ public class WaitlistConfiguration {
     WithdrawWaitlistUseCase withdrawWaitlistUseCase(
             WaitlistParticipationRepository participationRepository,
             WaitlistRepository waitlistRepository,
+            Clock clock,
+            WaitlistLifecycleEvents lifecycleEvents,
             PlatformTransactionManager transactionManager,
             WaitlistObservability observability) {
 
-        var service = new WithdrawWaitlistService(participationRepository, waitlistRepository);
+        var service = new WithdrawWaitlistService(participationRepository, waitlistRepository, clock, lifecycleEvents);
 
         var transactionTemplate = createTransactionTemplate(transactionManager);
 

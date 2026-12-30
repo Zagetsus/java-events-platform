@@ -66,11 +66,11 @@ FOR UPDATE;
 
 Once the event lock is acquired:
 
-1. Validate that the event accepts registrations.
+1. Verify that the event is open and read the application clock to ensure the start is still in the future.
 2. Verify that the participant has no confirmed registration.
 3. Count confirmed registrations in a separate SQL statement.
 4. Verify available capacity.
-5. Persist the registration.
+5. Verify waitlist priority and persist the registration and its outbox message.
 6. Commit the transaction.
 
 Any failure must roll back the transaction.
@@ -91,19 +91,30 @@ future valid registrations.
 
 ### Transaction Boundaries
 
-Transaction management must encompass the complete use case
-rather than individual repository operations.
+The infrastructure layer wraps each write use case in a writable
+`READ_COMMITTED` transaction with `PROPAGATION_REQUIRED`. Event locks,
+repository mutations and outbox appends require an active transaction
+through `MANDATORY`. The application remains responsible for acquiring
+the event lock before changing participation.
 
-Database locking and transaction management will remain
-outside the domain layer.
+### Outer Transactions — Task 4.2C
 
-Registration cancellation, capacity changes, waitlist
-promotion and event cancellation must follow the same
-event-level locking protocol when implemented.
+With no outer transaction the use case opens its own. A caller composing
+write use cases must explicitly declare a writable `READ_COMMITTED`
+transaction. All business changes and outbox rows then share the caller's
+commit or rollback.
 
-During Phase 2, registration requests for full events
-will be rejected. Waitlist admission will be introduced
-in Phase 3.
+The JDBC transaction manager validates existing transactions. A read-only
+transaction or a different isolation level causes
+`IllegalTransactionStateException` before the use case runs. In particular,
+a repeatable-read snapshot could hide registrations committed while a
+request waited for the event lock.
+
+Spring records `ISOLATION_DEFAULT` as unknown in transaction synchronization.
+It cannot verify the explicit isolation request against that metadata,
+even if the PostgreSQL connection defaults to read committed. A default
+outer transaction is therefore rejected. No independent transaction is
+started to bypass the caller's boundary.
 
 ## Considered Alternatives
 

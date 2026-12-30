@@ -1,6 +1,7 @@
 package io.github.zagetsus.events.event.infrastructure.adapter.in.web.dto;
 
 import io.github.zagetsus.events.event.application.model.EventDetails;
+import io.github.zagetsus.events.event.domain.model.Event;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.UUID;
@@ -13,7 +14,10 @@ public record GetEventResponse(
         @Schema(description = "Unique identifier of the organizer", example = "a20b4be1-f85d-4c17-b72d-d673e8445878")
         UUID organizerId,
 
-        @Schema(description = "Event title", example = "Java Engineering Conference")
+        @Schema(
+                description = "Event title, up to 255 Unicode code points after trimming",
+                maxLength = Event.MAX_TITLE_LENGTH,
+                example = "Java Engineering Conference")
         String title,
 
         @Schema(description = "Event start date and time", example = "2030-06-15T14:00:00Z")

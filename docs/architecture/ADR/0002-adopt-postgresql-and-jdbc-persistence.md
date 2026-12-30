@@ -89,6 +89,39 @@ independence of the domain model.
   </div>
 </div>
 
+## Implementation Notes — Task 4.2C
+
+### Timestamp Precision
+
+PostgreSQL stores event starts at microsecond precision. Event creation
+discards sub-microsecond digits before comparing the start with the
+application clock at its full precision. The database and `event.created`
+use that same normalized instant. For example, `.123456789Z` becomes
+`.123456Z`. A start that becomes equal to the current time is rejected.
+
+### Title Length and Migration V5
+
+The API and domain retain Java `String.trim()` semantics. They count
+Unicode code points after trimming. A supplementary character counts
+once even though it occupies two UTF-16 units. Combining marks count
+separately. PostgreSQL `char_length(title)` applies the equivalent
+limit to stored text in a UTF-8 database.
+
+Before deploying V5 to an existing database, check for incompatible rows.
+
+```sql
+SELECT id, char_length(title) AS title_length
+FROM events
+WHERE char_length(title) > 255;
+```
+
+V5 adds `ck_events_title_length` and validates all existing rows.
+Allow for a table scan and an exclusive table lock during migration.
+If any stored title exceeds the limit, PostgreSQL rejects the constraint,
+Flyway rolls back V5 and application startup fails. The migration leaves
+titles and historical outbox payloads unchanged. Review and explicitly
+correct incompatible titles before retrying startup.
+
 ## Related Decisions
 
 - [ADR-0001 — Adopt Modular Monolith Architecture](0001-adopt-modular-monolith.md)

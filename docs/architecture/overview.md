@@ -59,7 +59,8 @@ Micrometer and JDBC implementation details.
 | Event | Event creation, retrieval and lifecycle management | Implemented |
 | Registration | Participant registration, cancellation and capacity enforcement | Implemented |
 | Waitlist | Enrollment, withdrawal and FIFO promotion | Implemented |
-| Notifications | Asynchronous participant communication | Planned |
+| Messaging | Transactional outbox and optional Kafka relay | Implemented |
+| Notifications | Idempotent inbox and durable notification records | Implemented |
 
 ## Consistency Model
 
@@ -105,14 +106,20 @@ transaction without triggering promotion.
 | [ADR-0002](ADR/0002-adopt-postgresql-and-jdbc-persistence.md) | Adopt PostgreSQL and JDBC Persistence |
 | [ADR-0003](ADR/0003-ensure-transactional-capacity-consistency.md) | Ensure Transactional Capacity Consistency |
 | [ADR-0004](ADR/0004-adopt-transactional-waitlist-promotion.md) | Adopt Transactional Waitlist Promotion |
+| [ADR-0005](ADR/0005-adopt-apache-kafka-for-asynchronous-workflows.md) | Kafka for asynchronous workflows |
+| [ADR-0006](ADR/0006-adopt-transactional-outbox-pattern.md) | Transactional outbox |
+| [ADR-0007](ADR/0007-poll-transactional-outbox.md) | Polling outbox relay |
+| [ADR-0008](ADR/0008-adopt-transactional-inbox.md) | Transactional inbox |
+| [ADR-0009](ADR/0009-adopt-redis-for-event-query-caching.md) | Optional Redis event details cache |
 
 ## Evolution Strategy
 
-The next architectural evolution introduces asynchronous domain
-events and notification workflows while preserving PostgreSQL
-as the authority for transactional business state.
+The relay and notification consumer operate independently. PostgreSQL
+remains authoritative for business state and notification records.
+External delivery is outside the current notification workflow.
 
-Redis, distributed tracing and centralized monitoring will be
+Event details may be cached in Redis outside transactions.
+Distributed tracing and centralized monitoring will be
 introduced according to the project roadmap.
 
 ---

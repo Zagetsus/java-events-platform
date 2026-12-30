@@ -25,6 +25,7 @@ public class PostgresWaitlistRepository implements WaitlistRepository, WaitlistI
     }
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public void save(WaitlistEntry entry) {
         jdbcClient
                 .sql("""
@@ -112,6 +113,7 @@ public class PostgresWaitlistRepository implements WaitlistRepository, WaitlistI
     }
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public boolean updateStatus(WaitlistEntry entry) {
         return jdbcClient
                         .sql("""

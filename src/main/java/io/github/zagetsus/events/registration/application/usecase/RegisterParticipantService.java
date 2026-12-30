@@ -5,6 +5,7 @@ import io.github.zagetsus.events.registration.application.exception.Registration
 import io.github.zagetsus.events.registration.application.port.in.RegisterParticipantCommand;
 import io.github.zagetsus.events.registration.application.port.in.RegisterParticipantUseCase;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationEventRepository;
+import io.github.zagetsus.events.registration.application.port.out.RegistrationLifecycleEvents;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationRepository;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationWaitlistRepository;
 import io.github.zagetsus.events.registration.domain.exception.InvalidRegistrationException;
@@ -18,17 +19,20 @@ public class RegisterParticipantService implements RegisterParticipantUseCase {
     private final RegistrationRepository registrationRepository;
     private final Clock clock;
     private final RegistrationWaitlistRepository waitlistRepository;
+    private final RegistrationLifecycleEvents lifecycleEvents;
 
     public RegisterParticipantService(
             RegistrationEventRepository eventRepository,
             RegistrationRepository registrationRepository,
             Clock clock,
-            RegistrationWaitlistRepository waitlistRepository) {
+            RegistrationWaitlistRepository waitlistRepository,
+            RegistrationLifecycleEvents lifecycleEvents) {
 
         this.eventRepository = eventRepository;
         this.registrationRepository = registrationRepository;
         this.clock = clock;
         this.waitlistRepository = waitlistRepository;
+        this.lifecycleEvents = lifecycleEvents;
     }
 
     @Override
@@ -45,6 +49,11 @@ public class RegisterParticipantService implements RegisterParticipantUseCase {
 
         if (!event.open()) {
             throw new RegistrationRejectedException(Reason.EVENT_NOT_OPEN, "Event is not open for registrations");
+        }
+
+        var now = clock.instant();
+        if (!now.isBefore(event.startsAt())) {
+            throw new RegistrationRejectedException(Reason.EVENT_ALREADY_STARTED, "Event has already started");
         }
 
         if (registrationRepository.existsConfirmedRegistration(event.id(), command.participantId())) {
@@ -64,10 +73,11 @@ public class RegisterParticipantService implements RegisterParticipantUseCase {
                     Reason.WAITLIST_PRIORITY, "Available capacity is reserved for waiting participants");
         }
 
-        var registration =
-                Registration.confirm(UUID.randomUUID(), event.id(), command.participantId(), clock.instant());
+        var registration = Registration.confirm(UUID.randomUUID(), event.id(), command.participantId(), now);
 
         registrationRepository.save(registration);
+
+        lifecycleEvents.registrationConfirmed(registration, registration.getRegisteredAt());
 
         return registration.getId();
     }

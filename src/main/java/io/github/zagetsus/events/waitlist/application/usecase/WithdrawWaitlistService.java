@@ -4,20 +4,29 @@ import io.github.zagetsus.events.waitlist.application.exception.WaitlistRejected
 import io.github.zagetsus.events.waitlist.application.exception.WaitlistRejectedException.Reason;
 import io.github.zagetsus.events.waitlist.application.port.in.WithdrawWaitlistCommand;
 import io.github.zagetsus.events.waitlist.application.port.in.WithdrawWaitlistUseCase;
+import io.github.zagetsus.events.waitlist.application.port.out.WaitlistLifecycleEvents;
 import io.github.zagetsus.events.waitlist.application.port.out.WaitlistParticipationRepository;
 import io.github.zagetsus.events.waitlist.application.port.out.WaitlistRepository;
 import io.github.zagetsus.events.waitlist.domain.exception.InvalidWaitlistEntryException;
+import java.time.Clock;
 
 public class WithdrawWaitlistService implements WithdrawWaitlistUseCase {
 
     private final WaitlistParticipationRepository participationRepository;
     private final WaitlistRepository waitlistRepository;
+    private final Clock clock;
+    private final WaitlistLifecycleEvents lifecycleEvents;
 
     public WithdrawWaitlistService(
-            WaitlistParticipationRepository participationRepository, WaitlistRepository waitlistRepository) {
+            WaitlistParticipationRepository participationRepository,
+            WaitlistRepository waitlistRepository,
+            Clock clock,
+            WaitlistLifecycleEvents lifecycleEvents) {
 
         this.participationRepository = participationRepository;
         this.waitlistRepository = waitlistRepository;
+        this.clock = clock;
+        this.lifecycleEvents = lifecycleEvents;
     }
 
     @Override
@@ -46,5 +55,7 @@ public class WithdrawWaitlistService implements WithdrawWaitlistUseCase {
         if (!waitlistRepository.updateStatus(entry)) {
             throw new WaitlistRejectedException(Reason.WITHDRAWAL_NOT_ALLOWED, "Waitlist entry is no longer waiting");
         }
+
+        lifecycleEvents.waitlistWithdrawn(entry, clock.instant());
     }
 }

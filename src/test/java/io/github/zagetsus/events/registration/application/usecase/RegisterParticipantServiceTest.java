@@ -8,6 +8,7 @@ import io.github.zagetsus.events.registration.application.exception.Registration
 import io.github.zagetsus.events.registration.application.port.in.RegisterParticipantCommand;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationEvent;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationEventRepository;
+import io.github.zagetsus.events.registration.application.port.out.RegistrationLifecycleEvents;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationRepository;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationWaitlistRepository;
 import io.github.zagetsus.events.registration.domain.exception.InvalidRegistrationException;
@@ -33,8 +34,8 @@ class RegisterParticipantServiceTest {
     private static final UUID EVENT_ID = UUID.randomUUID();
     private static final UUID PARTICIPANT_ID = UUID.randomUUID();
 
-    private static final Instant NOW = Instant.parse("2026-12-28T12:00:00Z");
     private static final Instant STARTS_AT = Instant.parse("2027-01-15T14:00:00Z");
+    private static final Instant NOW = STARTS_AT.minusNanos(1);
 
     private static final int CAPACITY = 10;
 
@@ -46,17 +47,20 @@ class RegisterParticipantServiceTest {
     @Mock
     private RegistrationRepository registrationRepository;
 
+    private final Clock clock = spy(Clock.fixed(NOW, ZoneOffset.UTC));
+
     private RegisterParticipantService service;
+
+    private final RegistrationLifecycleEvents lifecycleEvents = mock(RegistrationLifecycleEvents.class);
 
     @BeforeEach
     void setUp() {
-        var clock = Clock.fixed(NOW, ZoneOffset.UTC);
-
-        service = new RegisterParticipantService(eventRepository, registrationRepository, clock, waitlistRepository);
+        service = new RegisterParticipantService(
+                eventRepository, registrationRepository, clock, waitlistRepository, lifecycleEvents);
     }
 
     @Test
-    void shouldRegisterParticipantWhenCapacityIsAvailable() {
+    void shouldRegisterOneNanosecondBeforeStartWhenCapacityIsAvailable() {
         when(eventRepository.lockById(EVENT_ID)).thenReturn(Optional.of(createEvent(true)));
 
         when(registrationRepository.existsConfirmedRegistration(EVENT_ID, PARTICIPANT_ID))
@@ -68,9 +72,10 @@ class RegisterParticipantServiceTest {
 
         var captor = ArgumentCaptor.forClass(Registration.class);
 
-        var order = inOrder(eventRepository, registrationRepository);
+        var order = inOrder(eventRepository, clock, registrationRepository);
 
         order.verify(eventRepository).lockById(EVENT_ID);
+        order.verify(clock).instant();
 
         order.verify(registrationRepository).existsConfirmedRegistration(EVENT_ID, PARTICIPANT_ID);
 
@@ -123,6 +128,18 @@ class RegisterParticipantServiceTest {
         assertEquals(Reason.EVENT_NOT_OPEN, exception.getReason());
 
         verifyNoInteractions(registrationRepository);
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {0, 1})
+    void shouldRejectRegistrationAtAndAfterStart(long elapsedNanos) {
+        doReturn(STARTS_AT.plusNanos(elapsedNanos)).when(clock).instant();
+        when(eventRepository.lockById(EVENT_ID)).thenReturn(Optional.of(createEvent(true)));
+
+        var exception = assertThrows(RegistrationRejectedException.class, () -> service.execute(createCommand()));
+
+        assertEquals(Reason.EVENT_ALREADY_STARTED, exception.getReason());
+        verifyNoInteractions(registrationRepository, waitlistRepository, lifecycleEvents);
     }
 
     @Test

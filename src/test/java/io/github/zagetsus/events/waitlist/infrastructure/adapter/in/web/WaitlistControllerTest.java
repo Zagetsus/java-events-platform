@@ -105,6 +105,7 @@ class WaitlistControllerTest {
 
     @ParameterizedTest
     @CsvSource({
+        "EVENT_ALREADY_STARTED,Event has already started",
         "EVENT_NOT_OPEN,Event is not open",
         "CAPACITY_AVAILABLE,Event still has available capacity",
         "DUPLICATE_REGISTRATION,Participant already has a confirmed registration",

@@ -8,6 +8,7 @@ import io.github.zagetsus.events.registration.application.exception.Registration
 import io.github.zagetsus.events.registration.application.port.in.CancelRegistrationCommand;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationEvent;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationEventRepository;
+import io.github.zagetsus.events.registration.application.port.out.RegistrationLifecycleEvents;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationRepository;
 import io.github.zagetsus.events.registration.domain.exception.InvalidRegistrationException;
 import io.github.zagetsus.events.registration.domain.model.Registration;
@@ -41,10 +42,14 @@ class CancelRegistrationServiceTest {
 
     private CancelRegistrationService service;
 
+    private final RegistrationLifecycleEvents lifecycleEvents = mock(RegistrationLifecycleEvents.class);
+
     @BeforeEach
     void setUp() {
+        var clock = Clock.fixed(NOW, ZoneOffset.UTC);
+
         service = new CancelRegistrationService(
-                eventRepository, registrationRepository, Clock.fixed(NOW, ZoneOffset.UTC), promotionService);
+                eventRepository, registrationRepository, clock, promotionService, lifecycleEvents);
     }
 
     @Test

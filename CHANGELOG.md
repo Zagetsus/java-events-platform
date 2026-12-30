@@ -17,6 +17,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
+### Added
+
+- Sampled PostgreSQL outbox backlog and oldest pending age gauges.
+- Commit-aware publication and inbox counters and timers, dead-letter acknowledgment counters and structured warnings.
+- Actuator inspection examples and messaging recovery guidance.
+
+
+- Distributed workflow tests for participation, scheduled publication recovery and inbox deduplication after redelivery.
+- `make e2e` to run the distributed workflow suite independently.
+
+
+- Optional Redis 7.4 event details cache with JSON, expiry and PostgreSQL fallback.
+- Transactional query bypass and post-commit cancellation eviction.
+
+
+- Optional asynchronous Kafka notification processing for all seven version 1 contracts.
+- Flyway V7 inbox and notification tables with atomic message UUID deduplication.
+- Record-level offset commits, infrastructure retries and acknowledged dead-letter recovery.
+- Notification policy, PostgreSQL concurrency and Kafka redelivery tests.
+
+
+- Opt-in Kafka outbox relay with per-event ordering, bounded waits and at-least-once delivery.
+- Flyway V6 retry metadata and pending event sequence index.
+- Relay tests covering broker acknowledgment, retries, redelivery and concurrent workers.
+
+
+- Apache Kafka infrastructure using KRaft.
+- Spring Kafka integration and messaging configuration.
+- Kafka integration testing with Testcontainers.
+- Messaging infrastructure documentation.
+- Versioned integration event envelope.
+- Transactional outbox persistence using PostgreSQL and JDBC.
+- Atomic business state and outbox persistence guarantees.
+- Transactional integration event recording across event, registration and waitlist workflows.
+- [Contract catalog](docs/messaging/event-contracts.md) for all seven version 1 integration events.
+- PostgreSQL workflow tests for message contents, counts, rejections and concurrent cancellation.
+- Outbox failure tests for registration, automatic promotion and event cancellation.
+- Scoped outbox cleanup in integration test fixtures.
+
+### Changed
+
+- Registration and waitlist enrollment reject requests at or after the start time with HTTP 409 and `EVENT_ALREADY_STARTED`.
+- Coordinated writes require an active transaction. Outer callers must explicitly select writable `READ_COMMITTED`.
+- Event creation truncates start times to microseconds before validation and outbox serialization.
+- Event titles allow up to 255 Unicode code points after trimming. [V5 migration guidance](docs/architecture/ADR/0002-adopt-postgresql-and-jdbc-persistence.md#title-length-and-migration-v5) covers existing oversized titles.
+- All seven version 1 messages use immutable payloads with explicit JSON names and per-type versions.
+
 ## [0.1.0] - 2026-12-30
 
 Initial development release, consolidating the platform foundation,
@@ -58,5 +107,6 @@ event management, participant registration and transactional waitlist management
 
 <sub>THE WOLF · BUILD • LEARN • EVOLVE</sub>
 
-[Unreleased]: https://github.com/Zagetsus/java-events-platform/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Zagetsus/java-events-platform/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Zagetsus/java-events-platform/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Zagetsus/java-events-platform/releases/tag/v0.1.0

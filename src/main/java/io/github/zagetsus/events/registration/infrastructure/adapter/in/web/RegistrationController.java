@@ -48,7 +48,7 @@ public class RegistrationController {
 
     @PostMapping
     @Operation(summary = "Register a participant", description = """
-        Registers a participant in an open event when capacity is available.
+        Registers a participant before an open event starts when capacity is available.
 
         Duplicate active registrations are not allowed.
         Waiting participants have priority over new registrations.
@@ -97,6 +97,14 @@ public class RegistrationController {
                                                         "status": 409,
                                                         "detail": "Event is not open for registrations",
                                                         "reason": "EVENT_NOT_OPEN"
+                                                    }
+                                                    """),
+                                    @ExampleObject(name = "Event already started", value = """
+                                                    {
+                                                        "title": "Registration rejected",
+                                                        "status": 409,
+                                                        "detail": "Event has already started",
+                                                        "reason": "EVENT_ALREADY_STARTED"
                                                     }
                                                     """),
                                     @ExampleObject(name = "Duplicate registration", value = """
@@ -195,6 +203,7 @@ public class RegistrationController {
         var status = switch (exception.getReason()) {
             case EVENT_NOT_FOUND, REGISTRATION_NOT_FOUND -> HttpStatus.NOT_FOUND;
             case EVENT_NOT_OPEN,
+                    EVENT_ALREADY_STARTED,
                     DUPLICATE_REGISTRATION,
                     CAPACITY_REACHED,
                     CANCELLATION_NOT_ALLOWED,

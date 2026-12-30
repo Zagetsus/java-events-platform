@@ -25,6 +25,7 @@ public class PostgresEventRepository implements EventRepository, EventQueryRepos
     }
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public void save(Event event) {
         jdbcClient
                 .sql("""

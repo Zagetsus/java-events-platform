@@ -4,6 +4,7 @@ import io.github.zagetsus.events.waitlist.application.exception.WaitlistRejected
 import io.github.zagetsus.events.waitlist.application.exception.WaitlistRejectedException.Reason;
 import io.github.zagetsus.events.waitlist.application.port.in.JoinWaitlistCommand;
 import io.github.zagetsus.events.waitlist.application.port.in.JoinWaitlistUseCase;
+import io.github.zagetsus.events.waitlist.application.port.out.WaitlistLifecycleEvents;
 import io.github.zagetsus.events.waitlist.application.port.out.WaitlistParticipationRepository;
 import io.github.zagetsus.events.waitlist.application.port.out.WaitlistRepository;
 import io.github.zagetsus.events.waitlist.domain.exception.InvalidWaitlistEntryException;
@@ -16,15 +17,18 @@ public class JoinWaitlistService implements JoinWaitlistUseCase {
     private final WaitlistParticipationRepository participationRepository;
     private final WaitlistRepository waitlistRepository;
     private final Clock clock;
+    private final WaitlistLifecycleEvents lifecycleEvents;
 
     public JoinWaitlistService(
             WaitlistParticipationRepository participationRepository,
             WaitlistRepository waitlistRepository,
-            Clock clock) {
+            Clock clock,
+            WaitlistLifecycleEvents lifecycleEvents) {
 
         this.participationRepository = participationRepository;
         this.waitlistRepository = waitlistRepository;
         this.clock = clock;
+        this.lifecycleEvents = lifecycleEvents;
     }
 
     @Override
@@ -41,6 +45,11 @@ public class JoinWaitlistService implements JoinWaitlistUseCase {
 
         if (!event.open()) {
             throw new WaitlistRejectedException(Reason.EVENT_NOT_OPEN, "Event is not open for waitlist enrollment");
+        }
+
+        var now = clock.instant();
+        if (!now.isBefore(event.startsAt())) {
+            throw new WaitlistRejectedException(Reason.EVENT_ALREADY_STARTED, "Event has already started");
         }
 
         if (participationRepository.existsConfirmedRegistration(event.id(), command.participantId())) {
@@ -60,9 +69,11 @@ public class JoinWaitlistService implements JoinWaitlistUseCase {
             throw new WaitlistRejectedException(Reason.CAPACITY_AVAILABLE, "Event still has available capacity");
         }
 
-        var entry = WaitlistEntry.join(event.id(), command.participantId(), clock.instant());
+        var entry = WaitlistEntry.join(event.id(), command.participantId(), now);
 
         waitlistRepository.save(entry);
+
+        lifecycleEvents.waitlistJoined(entry, entry.joinedAt());
 
         return entry.id();
     }

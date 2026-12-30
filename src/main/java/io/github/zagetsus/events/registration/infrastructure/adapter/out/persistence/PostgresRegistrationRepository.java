@@ -23,6 +23,7 @@ public class PostgresRegistrationRepository implements RegistrationRepository, R
     }
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public void save(Registration registration) {
         jdbcClient
                 .sql("""
@@ -102,6 +103,7 @@ public class PostgresRegistrationRepository implements RegistrationRepository, R
     }
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public void updateStatus(Registration registration) {
         var updatedRows = jdbcClient
                 .sql("""

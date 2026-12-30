@@ -5,6 +5,7 @@ import io.github.zagetsus.events.registration.application.exception.Registration
 import io.github.zagetsus.events.registration.application.port.in.CancelRegistrationCommand;
 import io.github.zagetsus.events.registration.application.port.in.CancelRegistrationUseCase;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationEventRepository;
+import io.github.zagetsus.events.registration.application.port.out.RegistrationLifecycleEvents;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationRepository;
 import io.github.zagetsus.events.registration.domain.exception.InvalidRegistrationException;
 import java.time.Clock;
@@ -15,17 +16,20 @@ public class CancelRegistrationService implements CancelRegistrationUseCase {
     private final RegistrationRepository registrationRepository;
     private final Clock clock;
     private final WaitlistPromotionService promotionService;
+    private final RegistrationLifecycleEvents lifecycleEvents;
 
     public CancelRegistrationService(
             RegistrationEventRepository eventRepository,
             RegistrationRepository registrationRepository,
             Clock clock,
-            WaitlistPromotionService promotionService) {
+            WaitlistPromotionService promotionService,
+            RegistrationLifecycleEvents lifecycleEvents) {
 
         this.eventRepository = eventRepository;
         this.registrationRepository = registrationRepository;
         this.clock = clock;
         this.promotionService = promotionService;
+        this.lifecycleEvents = lifecycleEvents;
     }
 
     @Override
@@ -54,6 +58,8 @@ public class CancelRegistrationService implements CancelRegistrationUseCase {
         }
 
         registrationRepository.updateStatus(registration);
+
+        lifecycleEvents.registrationCancelled(registration, now);
 
         promotionService.promoteNext(event, now);
     }
