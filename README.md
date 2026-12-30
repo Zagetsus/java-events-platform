@@ -243,6 +243,7 @@ through Testcontainers.
 - [ADR-0002 — Adopt PostgreSQL and JDBC Persistence](docs/architecture/ADR/0002-adopt-postgresql-and-jdbc-persistence.md)
 - [ADR-0003 — Ensure Transactional Capacity Consistency](docs/architecture/ADR/0003-ensure-transactional-capacity-consistency.md)
 - [ADR-0004 — Adopt Transactional Waitlist Promotion](docs/architecture/ADR/0004-adopt-transactional-waitlist-promotion.md)
+- [ADR-0005 — Adopt Apache Kafka for Asynchronous Workflows](docs/architecture/ADR/0005-adopt-apache-kafka-for-asynchronous-workflows.md)
 
 ### Domain
 
