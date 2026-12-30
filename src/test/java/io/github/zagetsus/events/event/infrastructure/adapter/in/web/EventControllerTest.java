@@ -133,6 +133,78 @@ class EventControllerTest {
                 .andExpect(jsonPath("$.status").value(400));
     }
 
+    @Test
+    void shouldCancelEventAndKeepItAvailableForRetrieval() throws Exception {
+
+        var body = requestBody(clock.instant().plus(30, ChronoUnit.DAYS), 100);
+
+        var creationResponse = mockMvc.perform(
+                        post(BASE_URL).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse();
+
+        String eventId = JsonPath.read(creationResponse.getContentAsString(), "$.id");
+
+        mockMvc.perform(post(BASE_URL + "/{eventId}/cancel", eventId))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        mockMvc.perform(get(BASE_URL + "/{eventId}", eventId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        var persistedStatus = jdbcClient
+                .sql("""
+                    SELECT status
+                    FROM events
+                    WHERE id = :id
+                    """)
+                .param("id", UUID.fromString(eventId))
+                .query(String.class)
+                .single();
+
+        assertEquals("CANCELLED", persistedStatus);
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenCancellingUnknownEvent() throws Exception {
+
+        mockMvc.perform(post(BASE_URL + "/{eventId}/cancel", UUID.randomUUID()))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.reason").value("EVENT_NOT_FOUND"));
+    }
+
+    @Test
+    void shouldRejectCancellationOfAlreadyCancelledEvent() throws Exception {
+
+        var body = requestBody(clock.instant().plus(30, ChronoUnit.DAYS), 100);
+
+        var creationResponse = mockMvc.perform(
+                        post(BASE_URL).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse();
+
+        String eventId = JsonPath.read(creationResponse.getContentAsString(), "$.id");
+
+        mockMvc.perform(post(BASE_URL + "/{eventId}/cancel", eventId)).andExpect(status().isNoContent());
+
+        mockMvc.perform(post(BASE_URL + "/{eventId}/cancel", eventId))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.reason").value("CANCELLATION_NOT_ALLOWED"));
+    }
+
+    @Test
+    void shouldRejectInvalidEventCancellationIdentifier() throws Exception {
+
+        mockMvc.perform(post(BASE_URL + "/{eventId}/cancel", "invalid-id"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
     private String requestBody(Instant startsAt, int capacity) {
         return """
                 {

@@ -9,6 +9,7 @@ import io.github.zagetsus.events.registration.application.port.in.RegisterPartic
 import io.github.zagetsus.events.registration.application.port.out.RegistrationEvent;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationEventRepository;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationRepository;
+import io.github.zagetsus.events.registration.application.port.out.RegistrationWaitlistRepository;
 import io.github.zagetsus.events.registration.domain.exception.InvalidRegistrationException;
 import io.github.zagetsus.events.registration.domain.model.Registration;
 import io.github.zagetsus.events.registration.domain.model.RegistrationStatus;
@@ -37,6 +38,8 @@ class RegisterParticipantServiceTest {
 
     private static final int CAPACITY = 10;
 
+    private final RegistrationWaitlistRepository waitlistRepository = mock(RegistrationWaitlistRepository.class);
+
     @Mock
     private RegistrationEventRepository eventRepository;
 
@@ -49,7 +52,7 @@ class RegisterParticipantServiceTest {
     void setUp() {
         var clock = Clock.fixed(NOW, ZoneOffset.UTC);
 
-        service = new RegisterParticipantService(eventRepository, registrationRepository, clock);
+        service = new RegisterParticipantService(eventRepository, registrationRepository, clock, waitlistRepository);
     }
 
     @Test

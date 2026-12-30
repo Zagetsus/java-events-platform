@@ -48,9 +48,14 @@ public class RegistrationController {
 
     @PostMapping
     @Operation(summary = "Register a participant", description = """
-                    Registers a participant in an open event when capacity is available.
-                    Duplicate active registrations are not allowed.
-                    """)
+        Registers a participant in an open event when capacity is available.
+
+        Duplicate active registrations are not allowed.
+        Waiting participants have priority over new registrations.
+
+        Participants must explicitly join the waitlist when capacity
+        has been reached.
+        """)
     @ApiResponses({
         @ApiResponse(
                 responseCode = "201",
@@ -109,6 +114,14 @@ public class RegistrationController {
                                                         "detail": "Event capacity has been reached",
                                                         "reason": "CAPACITY_REACHED"
                                                     }
+                                                    """),
+                                    @ExampleObject(name = "Waitlist priority", value = """
+                                                    {
+                                                        "title": "Registration rejected",
+                                                        "status": 409,
+                                                        "detail": "Waiting participants have priority",
+                                                        "reason": "WAITLIST_PRIORITY"
+                                                    }
                                                     """)
                                 }))
     })
@@ -127,9 +140,14 @@ public class RegistrationController {
 
     @DeleteMapping("/{registrationId}")
     @Operation(summary = "Cancel a registration", description = """
-                Cancels a confirmed registration before the event starts,
-                releasing an available spot while preserving registration history.
-                """)
+        Cancels a confirmed registration before the event starts,
+        preserving registration history.
+
+        When eligible waiting participants exist, the next participant
+        is automatically promoted according to FIFO ordering.
+
+        Cancellation and promotion are performed atomically.
+        """)
     @ApiResponses({
         @ApiResponse(responseCode = "204", description = "Registration successfully cancelled", content = @Content),
         @ApiResponse(
@@ -176,8 +194,11 @@ public class RegistrationController {
     public ProblemDetail handleRegistrationRejected(RegistrationRejectedException exception) {
         var status = switch (exception.getReason()) {
             case EVENT_NOT_FOUND, REGISTRATION_NOT_FOUND -> HttpStatus.NOT_FOUND;
-            case EVENT_NOT_OPEN, DUPLICATE_REGISTRATION, CAPACITY_REACHED, CANCELLATION_NOT_ALLOWED ->
-                HttpStatus.CONFLICT;
+            case EVENT_NOT_OPEN,
+                    DUPLICATE_REGISTRATION,
+                    CAPACITY_REACHED,
+                    CANCELLATION_NOT_ALLOWED,
+                    WAITLIST_PRIORITY -> HttpStatus.CONFLICT;
         };
 
         var title = switch (exception.getReason()) {
