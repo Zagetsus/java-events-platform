@@ -3,6 +3,7 @@
     <envs>
       <env name="OUTBOX_PUBLISHER_ENABLED" value="true" />
       <env name="NOTIFICATIONS_ENABLED" value="true" />
+      <env name="EVENT_CACHE_ENABLED" value="true" />
     </envs>
     <module name="java-events-platform.main" />
     <option name="SPRING_BOOT_MAIN_CLASS" value="io.github.zagetsus.events.JavaEventsPlatformApplication" />
