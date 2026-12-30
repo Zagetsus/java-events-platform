@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Spring Kafka integration and messaging configuration.
 - Kafka integration testing with Testcontainers.
 - Messaging infrastructure documentation.
+- Versioned integration event envelope.
+- Transactional outbox persistence using PostgreSQL and JDBC.
+- Atomic business state and outbox persistence guarantees.
 
 ## [0.1.0] - 2026-12-30
 
