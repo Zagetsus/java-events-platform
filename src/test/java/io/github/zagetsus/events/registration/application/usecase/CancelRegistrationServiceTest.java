@@ -31,6 +31,8 @@ class CancelRegistrationServiceTest {
     private static final Instant NOW = Instant.parse("2026-12-28T12:00:00Z");
     private static final Instant STARTS_AT = Instant.parse("2027-01-15T14:00:00Z");
 
+    private final WaitlistPromotionService promotionService = mock(WaitlistPromotionService.class);
+
     @Mock
     private RegistrationEventRepository eventRepository;
 
@@ -42,7 +44,7 @@ class CancelRegistrationServiceTest {
     @BeforeEach
     void setUp() {
         service = new CancelRegistrationService(
-                eventRepository, registrationRepository, Clock.fixed(NOW, ZoneOffset.UTC));
+                eventRepository, registrationRepository, Clock.fixed(NOW, ZoneOffset.UTC), promotionService);
     }
 
     @Test

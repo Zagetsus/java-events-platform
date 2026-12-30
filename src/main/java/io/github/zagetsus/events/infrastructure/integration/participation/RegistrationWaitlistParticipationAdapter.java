@@ -1,4 +1,4 @@
-package io.github.zagetsus.events.waitlist.infrastructure.adapter.out.registration;
+package io.github.zagetsus.events.infrastructure.integration.participation;
 
 import io.github.zagetsus.events.registration.application.port.out.RegistrationEventRepository;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationRepository;

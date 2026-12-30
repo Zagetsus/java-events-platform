@@ -8,7 +8,8 @@ public class RegistrationRejectedException extends RuntimeException {
         DUPLICATE_REGISTRATION,
         CAPACITY_REACHED,
         REGISTRATION_NOT_FOUND,
-        CANCELLATION_NOT_ALLOWED
+        CANCELLATION_NOT_ALLOWED,
+        WAITLIST_PRIORITY
     }
 
     private final Reason reason;

@@ -14,17 +14,24 @@ public class CancelRegistrationService implements CancelRegistrationUseCase {
     private final RegistrationEventRepository eventRepository;
     private final RegistrationRepository registrationRepository;
     private final Clock clock;
+    private final WaitlistPromotionService promotionService;
 
     public CancelRegistrationService(
-            RegistrationEventRepository eventRepository, RegistrationRepository registrationRepository, Clock clock) {
+            RegistrationEventRepository eventRepository,
+            RegistrationRepository registrationRepository,
+            Clock clock,
+            WaitlistPromotionService promotionService) {
+
         this.eventRepository = eventRepository;
         this.registrationRepository = registrationRepository;
         this.clock = clock;
+        this.promotionService = promotionService;
     }
 
     @Override
     public void execute(CancelRegistrationCommand command) {
         if (command == null || command.eventId() == null || command.registrationId() == null) {
+
             throw new InvalidRegistrationException("Event and registration identifiers are required");
         }
 
@@ -38,12 +45,16 @@ public class CancelRegistrationService implements CancelRegistrationUseCase {
                 .orElseThrow(() -> new RegistrationRejectedException(
                         Reason.REGISTRATION_NOT_FOUND, "Registration not found: " + command.registrationId()));
 
+        var now = clock.instant();
+
         try {
-            registration.cancel(event.startsAt(), clock.instant());
+            registration.cancel(event.startsAt(), now);
         } catch (InvalidRegistrationException exception) {
             throw new RegistrationRejectedException(Reason.CANCELLATION_NOT_ALLOWED, exception.getMessage());
         }
 
         registrationRepository.updateStatus(registration);
+
+        promotionService.promoteNext(event, now);
     }
 }

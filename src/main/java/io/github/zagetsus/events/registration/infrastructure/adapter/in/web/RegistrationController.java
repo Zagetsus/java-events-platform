@@ -176,8 +176,11 @@ public class RegistrationController {
     public ProblemDetail handleRegistrationRejected(RegistrationRejectedException exception) {
         var status = switch (exception.getReason()) {
             case EVENT_NOT_FOUND, REGISTRATION_NOT_FOUND -> HttpStatus.NOT_FOUND;
-            case EVENT_NOT_OPEN, DUPLICATE_REGISTRATION, CAPACITY_REACHED, CANCELLATION_NOT_ALLOWED ->
-                HttpStatus.CONFLICT;
+            case EVENT_NOT_OPEN,
+                    DUPLICATE_REGISTRATION,
+                    CAPACITY_REACHED,
+                    CANCELLATION_NOT_ALLOWED,
+                    WAITLIST_PRIORITY -> HttpStatus.CONFLICT;
         };
 
         var title = switch (exception.getReason()) {
