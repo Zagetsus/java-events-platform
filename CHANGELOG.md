@@ -17,26 +17,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
 ### Added
 
 - Sampled PostgreSQL outbox backlog and oldest pending age gauges.
 - Commit-aware publication and inbox counters and timers, dead-letter acknowledgment counters and structured warnings.
 - Actuator inspection examples and messaging recovery guidance.
 
+
 - Distributed workflow tests for participation, scheduled publication recovery and inbox deduplication after redelivery.
 - `make e2e` to run the distributed workflow suite independently.
 
+
 - Optional Redis 7.4 event details cache with JSON, expiry and PostgreSQL fallback.
 - Transactional query bypass and post-commit cancellation eviction.
+
 
 - Optional asynchronous Kafka notification processing for all seven version 1 contracts.
 - Flyway V7 inbox and notification tables with atomic message UUID deduplication.
 - Record-level offset commits, infrastructure retries and acknowledged dead-letter recovery.
 - Notification policy, PostgreSQL concurrency and Kafka redelivery tests.
 
+
 - Opt-in Kafka outbox relay with per-event ordering, bounded waits and at-least-once delivery.
 - Flyway V6 retry metadata and pending event sequence index.
 - Relay tests covering broker acknowledgment, retries, redelivery and concurrent workers.
+
 
 - Apache Kafka infrastructure using KRaft.
 - Spring Kafka integration and messaging configuration.
@@ -100,5 +107,6 @@ event management, participant registration and transactional waitlist management
 
 <sub>THE WOLF · BUILD • LEARN • EVOLVE</sub>
 
-[Unreleased]: https://github.com/Zagetsus/java-events-platform/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Zagetsus/java-events-platform/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Zagetsus/java-events-platform/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Zagetsus/java-events-platform/releases/tag/v0.1.0

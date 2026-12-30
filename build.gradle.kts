@@ -11,7 +11,7 @@ plugins {
 }
 
 group = "io.github.zagetsus"
-version = "0.2.0-SNAPSHOT"
+version = "0.2.0"
 
 // CVE-2026-159126: remove override when managed by Spring Boot.
 extra["commons-lang3.version"] = "3.22.0"
