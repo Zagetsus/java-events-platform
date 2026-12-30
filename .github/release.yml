@@ -1,0 +1,33 @@
+changelog:
+  categories:
+    - title: New Features
+      labels:
+        - "type: feature"
+
+    - title: Bug Fixes
+      labels:
+        - "type: bug"
+
+    - title: Performance Improvements
+      labels:
+        - "type: performance"
+
+    - title: Refactoring
+      labels:
+        - "type: refactor"
+
+    - title: Infrastructure and Build
+      labels:
+        - "type: infrastructure"
+
+    - title: Testing
+      labels:
+        - "type: testing"
+
+    - title: Documentation
+      labels:
+        - "type: documentation"
+
+    - title: Other Changes
+      labels:
+        - "*"
