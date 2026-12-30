@@ -1,59 +1,122 @@
+<p align="center">
+  <sub>THE WOLF · JAVA EVENTS PLATFORM</sub>
+</p>
 
-# Architecture Overview
+<p align="center">
+  <img src="../../.github/assets/java-events-platform.png"
+       alt="Java Events Platform"
+       width="180" />
+</p>
+
+<h1 align="center">Architecture Overview</h1>
+
+<p align="center">
+  Architectural foundations, module boundaries and transactional workflows.
+</p>
+
+<p align="center">
+  <img alt="Architecture" src="https://img.shields.io/badge/Architecture-Modular%20Monolith-9E1B32?style=flat-square" />
+  <img alt="Design" src="https://img.shields.io/badge/Design-Hexagonal%20Architecture-4169E1?style=flat-square" />
+</p>
+
+<p align="center">
+  <a href="../../README.md">Project Overview</a> •
+  <a href="../roadmap.md">Roadmap</a> •
+  <a href="../domain/business-rules.md">Business Rules</a>
+</p>
+
+---
 
 ## Architectural Approach
 
-The platform follows a modular monolith architecture, organized around
-business capabilities and guided by Domain-Driven Design (DDD) and
-Hexagonal Architecture principles.
+The platform follows a modular monolith architecture organized
+around business capabilities and guided by Domain-Driven Design
+and Hexagonal Architecture principles.
 
-The application will evolve incrementally, introducing distributed
-components only when justified by concrete requirements.
+Modules maintain independent domain models and explicit
+application contracts while sharing a transactional PostgreSQL
+database.
+
+Distributed components are introduced incrementally when
+justified by concrete architectural requirements.
 
 ## Architectural Layers
 
-- Domain: Business entities, value objects, domain services and invariants.
-- Application: Use cases, business workflow orchestration and ports.
-- Infrastructure: Persistence, messaging and external service adapters.
-- Interfaces: REST controllers and inbound adapters.
+| Layer | Responsibility |
+|-------|----------------|
+| Domain | Business entities, lifecycle transitions and invariants |
+| Application | Use cases, workflow orchestration and ports |
+| Infrastructure | Inbound and outbound adapters, persistence, transaction management and observability |
+| Shared Integration Infrastructure | Coordination between business modules through explicit application ports |
+
+Domain and application code remain independent of Spring MVC,
+Micrometer and JDBC implementation details.
 
 ## Business Capabilities
 
-- Event Management
-- Registration Management
-- Waitlist Management
-- Notifications
+| Module | Responsibility | Status |
+|--------|----------------|--------|
+| Event | Event creation, retrieval and lifecycle management | Implemented |
+| Registration | Participant registration, cancellation and capacity enforcement | Implemented |
+| Waitlist | Enrollment, withdrawal and FIFO promotion | Implemented |
+| Notifications | Asynchronous participant communication | Planned |
 
-## Technology Stack
+## Consistency Model
 
-| Technology | Purpose |
-| --- | --- |
-| Java 25 LTS | Programming language |
-| Spring Boot | Application framework |
-| Gradle (Kotlin DSL) | Build automation |
-| PostgreSQL | Transactional persistence |
-| Apache Kafka | Asynchronous event processing |
-| Redis | Optional caching and coordination |
-| JUnit | Automated testing |
-| Mockito | Test doubles |
-| Testcontainers | Integration testing |
-| Docker | Containerization |
+PostgreSQL is the authoritative source of transactional state.
+
+Operations affecting event capacity and active participation are
+coordinated through a pessimistic row-level lock on the event.
+
+Transactions use READ COMMITTED isolation and encompass complete
+business workflows.
+
+Registration cancellation and participant promotion execute atomically.
+Event cancellation invalidates active participation within the same
+transaction without triggering promotion.
+
+## Diagram Catalog
+
+| Diagram | Description |
+|---------|-------------|
+| [System Context](diagrams/system-context.md) | Current system boundaries and planned external integrations |
+| [Module Boundaries](diagrams/module-boundaries.md) | Hexagonal architecture and inter-module coordination |
+| [Domain Lifecycles](diagrams/domain-lifecycles.md) | Event, registration and waitlist state transitions |
+| [Participation Workflows](diagrams/participation-workflows.md) | Registration, enrollment, withdrawal, promotion and cancellation sequences |
+| [Concurrency & Transactions](diagrams/concurrency-and-transactions.md) | FIFO ordering, event locking, capacity consistency and rollback |
+| [Observability Flow](diagrams/observability-flow.md) | Business instrumentation, commit-aware metrics and future monitoring infrastructure |
 
 ## Architectural Principles
 
 - Business rules must remain independent of infrastructure.
 - Modules must expose explicit boundaries.
 - Dependencies must point toward the application core.
-- Strong consistency must be guaranteed for critical domain invariants.
-- Asynchronous communication must tolerate duplicate messages and failures.
+- Critical business invariants require strong transactional consistency.
+- Cross-module workflows must follow explicit application contracts.
+- Operational telemetry must not leak infrastructure concerns into the domain.
+- Asynchronous communication must account for duplicate messages and failures.
 - Infrastructure complexity must be introduced incrementally.
-- PostgreSQL is the authoritative source of transactional state.
+
+## Architecture Decision Records
+
+| ADR | Decision |
+|-----|----------|
+| [ADR-0001](ADR/0001-adopt-modular-monolith.md) | Adopt Modular Monolith Architecture |
+| [ADR-0002](ADR/0002-adopt-postgresql-and-jdbc-persistence.md) | Adopt PostgreSQL and JDBC Persistence |
+| [ADR-0003](ADR/0003-ensure-transactional-capacity-consistency.md) | Ensure Transactional Capacity Consistency |
+| [ADR-0004](ADR/0004-adopt-transactional-waitlist-promotion.md) | Adopt Transactional Waitlist Promotion |
 
 ## Evolution Strategy
 
-The initial implementation will focus on core domain behavior and
-transactional consistency.
+The next architectural evolution introduces asynchronous domain
+events and notification workflows while preserving PostgreSQL
+as the authority for transactional business state.
 
-Messaging, caching, observability and resilience mechanisms will be
-introduced as the platform evolves.
+Redis, distributed tracing and centralized monitoring will be
+introduced according to the project roadmap.
 
+---
+
+<p align="center">
+ <sub>THE WOLF · BUILD • LEARN • EVOLVE</sub>
+</p>

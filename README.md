@@ -238,6 +238,7 @@ through Testcontainers.
 ### Architecture
 
 - [Architecture Overview](docs/architecture/overview.md)
+- [Architecture Diagram Catalog](docs/architecture/overview.md#diagram-catalog)
 - [ADR-0001 — Adopt Modular Monolith Architecture](docs/architecture/ADR/0001-adopt-modular-monolith.md)
 - [ADR-0002 — Adopt PostgreSQL and JDBC Persistence](docs/architecture/ADR/0002-adopt-postgresql-and-jdbc-persistence.md)
 - [ADR-0003 — Ensure Transactional Capacity Consistency](docs/architecture/ADR/0003-ensure-transactional-capacity-consistency.md)

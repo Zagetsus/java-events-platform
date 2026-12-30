@@ -79,6 +79,7 @@ the Java Events Platform domain.
 
 - [Business Rules](business-rules.md)
 - [Architecture Overview](../architecture/overview.md)
+- [Domain Lifecycle Diagrams](../architecture/diagrams/domain-lifecycles.md)
 
 ---
 
