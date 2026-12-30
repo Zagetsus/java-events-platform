@@ -2,8 +2,13 @@
 
 # Observability
 
-The platform uses Spring Boot Actuator and Micrometer to expose
-application health, operational metrics and structured logs.
+The platform uses Spring Boot Actuator, Micrometer and structured
+logging to expose application health, operational behavior and
+business workflow outcomes.
+
+Observability is implemented within the infrastructure layer,
+preserving the independence of domain models and application
+use cases.
 
 ## Management Endpoints
 
@@ -12,37 +17,361 @@ application health, operational metrics and structured logs.
 | `/actuator/health` | Application and dependency health |
 | `/actuator/info` | Application information |
 | `/actuator/metrics` | Available metrics |
+| `/actuator/metrics/{metricName}` | Metric measurements and available dimensions |
+
+Management endpoints are intentionally limited during development.
+
+Sensitive operational endpoints, such as `/actuator/env`, are
+not exposed by the current configuration.
 
 ## Business Metrics
 
-| Metric | Description |
-|--------|-------------|
-| `events.registration.operation.duration` | Registration and cancellation latency and outcomes |
-| `events.registration.event.lock.duration` | Event lock acquisition query duration |
+| Metric | Type | Description |
+|--------|------|-------------|
+| `events.registration.operation.duration` | Timer | Registration and cancellation duration and outcomes |
+| `events.registration.event.lock.duration` | Timer | Duration of the instrumented event retrieval and locking query |
+| `events.waitlist.operation.duration` | Timer | Waitlist enrollment and withdrawal duration and outcomes |
+| `events.waitlist.promotion.total` | Counter | Number of successfully committed waitlist promotions |
+| `events.event.cancellation.duration` | Timer | Event cancellation duration and outcomes |
 
-### Metric Dimensions
+The event lock timer includes database query execution and
+lock acquisition. It is not an isolated measurement of
+database lock contention.
 
-- `operation`: register or cancel.
-- `outcome`: success, rejected or error.
-- `reason`: bounded business rejection or failure reason.
+## Metric Dimensions
 
-Entity identifiers must not be used as metric tags.
+| Dimension | Purpose |
+|-----------|---------|
+| `application` | Application identifier |
+| `operation` | Business operation being executed |
+| `outcome` | Execution result |
+| `reason` | Bounded rejection or failure classification |
+
+The current application identifier is `java-events-platform`.
+
+Not every dimension applies to every metric.
+
+### Registration Operations
+
+Metric: `events.registration.operation.duration`
+
+| Dimension | Values |
+|-----------|--------|
+| `operation` | `register`, `cancel` |
+| `outcome` | `success`, `rejected`, `error` |
+| `reason` | `none`, `event_not_found`, `event_not_open`, `duplicate_registration`, `capacity_reached`, `registration_not_found`, `cancellation_not_allowed`, `waitlist_priority`, `invalid_registration`, `internal_error` |
+
+### Event Lock Acquisition
+
+Metric: `events.registration.event.lock.duration`
+
+| Dimension | Values |
+|-----------|--------|
+| `outcome` | `acquired`, `not_found`, `error` |
+
+This metric applies to the instrumented registration event
+lookup and locking operation.
+
+### Waitlist Operations
+
+Metric: `events.waitlist.operation.duration`
+
+| Dimension | Values |
+|-----------|--------|
+| `operation` | `join`, `withdraw` |
+| `outcome` | `success`, `rejected`, `error` |
+| `reason` | `none`, `event_not_found`, `event_not_open`, `capacity_available`, `duplicate_registration`, `duplicate_waitlist_entry`, `waitlist_entry_not_found`, `withdrawal_not_allowed`, `invalid_waitlist_entry`, `internal_error` |
+
+### Waitlist Promotions
+
+Metric: `events.waitlist.promotion.total`
+
+This counter records successful promotions after confirmation
+of the enclosing database transaction.
+
+It does not introduce additional operation, outcome or reason
+dimensions. Only the common application tag is present.
+
+The counter is initialized when the application starts.
+
+### Event Cancellation
+
+Metric: `events.event.cancellation.duration`
+
+| Dimension | Values |
+|-----------|--------|
+| `operation` | `cancel` |
+| `outcome` | `success`, `rejected`, `error` |
+| `reason` | `none`, `event_not_found`, `cancellation_not_allowed`, `invalid_event`, `internal_error` |
+
+## Metric Cardinality
+
+Metric dimensions must contain bounded sets of values.
+
+The following values must not be used as metric tags:
+
+- Event identifiers.
+- Registration identifiers.
+- Participant identifiers.
+- Waitlist entry identifiers.
+- Raw exception messages.
+- Other unbounded or user-generated values.
+
+Business identifiers may be included in appropriately designed
+structured logs when necessary for investigation, subject to
+privacy and security requirements.
+
+## Outcome Classification
+
+| Outcome | Meaning |
+|---------|---------|
+| `success` | The instrumented operation completed successfully |
+| `rejected` | The operation was rejected because of a business rule or domain validation |
+| `error` | An unexpected technical failure occurred |
+
+Business rule rejections are not classified as unexpected
+technical errors.
+
+For example, registration rejection due to exhausted capacity is
+expected system behavior and does not indicate an application outage.
+
+HTTP validation failures that occur before an instrumented use case
+is invoked are not included in these custom business operation timers.
+
+## Transactional Observability
+
+Business operation timers measure the duration and outcome of
+instrumented use case execution.
+
+The transaction boundary is included in the measurement when
+the use case owns the transaction, as in the current REST workflows.
+
+If an operation participates in a transaction initiated by an
+external caller, successful use case completion does not guarantee
+that the enclosing transaction has committed.
+
+### Commit-Aware Promotion Counter
+
+Successful waitlist persistence alone is not sufficient to
+record a committed promotion.
+
+The implementation registers a transaction synchronization
+and increments the promotion counter only when the enclosing
+transaction completes with STATUS_COMMITTED.
+
+| Scenario | Counter delta |
+|----------|---------------|
+| Promotion committed | +1 |
+| Promotion rolled back | 0 |
+| No eligible promotion | 0 |
+| No active transaction synchronization | 0 |
+
+This prevents rolled-back promotions from inflating successful
+business operation counts.
+
+The counter is operational telemetry, not a durable audit log
+or an authoritative representation of persisted business state.
 
 ## Structured Logging
 
-Registration operations produce structured JSON logs containing
-the operation, outcome, reason and duration.
+Registration, waitlist and event cancellation workflows produce
+structured JSON logs.
 
-Business rule rejections are distinguished from unexpected errors.
+### Common Fields
+
+| Field | Description |
+|-------|-------------|
+| `operation` | Executed business operation |
+| `outcome` | Execution result |
+| `reason` | Bounded outcome reason |
+| `duration_ms` | Operation duration in milliseconds |
+
+Unexpected technical errors also include exception information.
+
+### Log Levels
+
+| Level | Usage |
+|-------|-------|
+| INFO | Successful business operations and expected business rejections |
+| WARN | Promotion metric registration skipped due to missing active transaction synchronization |
+| ERROR | Unexpected technical failures |
+
+### Successful Waitlist Enrollment
+
+Illustrative structured log fields:
+
+```json
+{
+  "message": "Waitlist operation completed",
+  "level": "INFO",
+  "operation": "join",
+  "outcome": "success",
+  "reason": "none",
+  "duration_ms": 13
+}
+```
+
+### Rejected Registration
+
+```json
+{
+  "message": "Registration operation completed",
+  "level": "INFO",
+  "operation": "register",
+  "outcome": "rejected",
+  "reason": "capacity_reached",
+  "duration_ms": 5
+}
+```
+
+### Committed Waitlist Promotion
+
+```json
+{
+  "message": "Waitlist promotion committed",
+  "level": "INFO",
+  "operation": "promote",
+  "outcome": "success",
+  "reason": "none"
+}
+```
+
+Promotion completion logs are emitted only after a successful
+transaction commit.
+
+The displayed examples omit standard logging metadata such as
+timestamps, logger names and thread information.
+
+## Querying Metrics
+
+Start the application and make sure the corresponding business
+operations have been executed.
+
+Timers are registered when operations are first observed.
+The promotion counter is registered during application initialization.
+
+### Available Metrics
+
+```bash
+curl -s http://localhost:8080/actuator/metrics
+```
+
+### Successful Registrations
+
+```bash
+curl -sG \
+  --data-urlencode 'tag=operation:register' \
+  --data-urlencode 'tag=outcome:success' \
+  http://localhost:8080/actuator/metrics/events.registration.operation.duration
+```
+
+### Acquired Event Locks
+
+```bash
+curl -sG \
+  --data-urlencode 'tag=outcome:acquired' \
+  http://localhost:8080/actuator/metrics/events.registration.event.lock.duration
+```
+
+### Successful Waitlist Enrollment
+
+```bash
+curl -sG \
+  --data-urlencode 'tag=operation:join' \
+  --data-urlencode 'tag=outcome:success' \
+  http://localhost:8080/actuator/metrics/events.waitlist.operation.duration
+```
+
+### Committed Waitlist Promotions
+
+```bash
+curl -s \
+  http://localhost:8080/actuator/metrics/events.waitlist.promotion.total
+```
+
+### Successful Event Cancellations
+
+```bash
+curl -sG \
+  --data-urlencode 'tag=outcome:success' \
+  http://localhost:8080/actuator/metrics/events.event.cancellation.duration
+```
+
+## Interpreting Measurements
+
+| Statistic | Description |
+|-----------|-------------|
+| COUNT | Number of recorded observations or counter increments |
+| TOTAL_TIME | Accumulated duration of recorded timer observations |
+| MAX | Maximum duration tracked by the timer within its configured time window |
+
+Actuator reports the base unit of timer metrics in seconds.
+
+Average operation duration can be calculated by dividing
+TOTAL_TIME by COUNT when COUNT is greater than zero.
+
+Structured logs report operation duration in milliseconds.
+
+Percentile-based latency analysis and production SLOs are not
+configured at this stage.
+
+## Validation Strategy
+
+Observability behavior is validated through unit and
+PostgreSQL integration tests.
+
+| Test Suite | Responsibility |
+|------------|----------------|
+| RegistrationObservabilityTest | Registration outcomes, rejection reasons and lock measurements |
+| WaitlistObservabilityTest | Enrollment, withdrawal and rejection metrics |
+| EventCancellationObservabilityTest | Event cancellation outcomes |
+| WaitlistPromotionObservabilityIntegrationTest | Commit and rollback behavior of the promotion counter |
+| ObservabilityConfigurationTest | Actuator endpoint exposure |
+
+Manual validation can also be performed through Scalar:
+
+1. Create an event with capacity for one participant.
+2. Register the first participant.
+3. Add a second participant to the waitlist.
+4. Cancel the first registration to trigger automatic promotion.
+5. Cancel the event.
+6. Inspect the resulting business metrics and application logs.
 
 ## Operational Constraints
 
-Metrics are collected in memory at this stage.
+The current metrics registry is in-memory.
+
+Metric values are local to the running application instance and
+are reset when the application restarts.
+
+Metrics are not durable business records and must not be used
+as the authoritative source for participant registration counts.
 
 Management endpoints must be protected before public deployment.
 
-Prometheus, Grafana and distributed tracing will be introduced
-when the corresponding infrastructure is established.
+The application does not yet provide centralized metric storage,
+log aggregation, distributed tracing or production alerting.
+
+## Planned Evolution
+
+| Component | Responsibility |
+|-----------|----------------|
+| Prometheus | Metric collection and time-series storage |
+| Grafana | Monitoring dashboards and operational visualization |
+| Loki | Centralized log storage and querying |
+| OpenTelemetry | Distributed telemetry instrumentation |
+| Tempo | Distributed trace storage and querying |
+| Alerting | Detection and notification of operational incidents |
+
+The future observability architecture will be established
+during the production readiness phase.
+
+## Related Documentation
+
+- [Observability Flow](../architecture/diagrams/observability-flow.md)
+- [Architecture Overview](../architecture/overview.md)
+- [Business Rules](../domain/business-rules.md)
+- [Roadmap](../roadmap.md)
 
 ---
 
