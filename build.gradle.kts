@@ -5,13 +5,14 @@ import org.gradle.process.CommandLineArgumentProvider
 plugins {
 	java
 	checkstyle
+	jacoco
 	id("org.springframework.boot") version "4.2.1"
 	id("io.spring.dependency-management") version "1.1.7"
     id("com.diffplug.spotless") version "8.12.0"
 }
 
 group = "io.github.zagetsus"
-version = "0.2.0"
+version = "1.0.0-SNAPSHOT"
 
 // CVE-2026-159126: remove override when managed by Spring Boot.
 extra["commons-lang3.version"] = "3.22.0"
@@ -64,6 +65,7 @@ dependencies {
 	runtimeOnly("org.postgresql:postgresql")
 	runtimeOnly("org.flywaydb:flyway-database-postgresql")
 
+	testImplementation("com.tngtech.archunit:archunit:1.5.1")
 	testImplementation("org.springframework.boot:spring-boot-starter-validation-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
 	testImplementation("org.springframework.boot:spring-boot-testcontainers")
@@ -95,6 +97,22 @@ tasks.withType<Test>().configureEach {
 			agentJar.from(mockitoAgent)
 		}
 	)
+}
+
+jacoco {
+    toolVersion = "0.8.16"
+}
+
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    reports {
+        html.required.set(true)
+        xml.required.set(true)
+    }
+}
+
+tasks.check {
+    dependsOn(tasks.jacocoTestReport)
 }
 
 tasks.register("lint") {

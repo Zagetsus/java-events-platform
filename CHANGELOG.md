@@ -17,6 +17,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- ArchUnit tests for production layer boundaries and cross-module integration adapters.
+- JaCoCo HTML and XML reports through Gradle verification and `make coverage`.
+- GitHub Actions quality gates and report artifacts for pull requests targeting `main` and pushes to `main`.
+
+### Changed
+
+- Set the Phase 5 development version to `1.0.0-SNAPSHOT`.
+
 ## [0.2.0] - 2026-12-30
 
 ### Added

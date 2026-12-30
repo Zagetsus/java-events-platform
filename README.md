@@ -20,7 +20,7 @@
   <img alt="Spring Boot" src="https://img.shields.io/badge/Spring%20Boot-6DB33F?style=flat-square&logo=springboot&logoColor=white" />
   <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white" />
   <img alt="Gradle" src="https://img.shields.io/badge/Gradle-02303A?style=flat-square&logo=gradle&logoColor=white" />
-  <img alt="Status" src="https://img.shields.io/badge/Phase%204-Completed-238636?style=flat-square" />
+  <img alt="Status" src="https://img.shields.io/badge/Phase%205-In%20Progress-4169E1?style=flat-square" />
 </p>
 
 <p align="center">
@@ -47,7 +47,8 @@ concrete architectural requirements.
 
 ## Current Status
 
-Phase 3 — Waitlist & Automatic Promotion has been completed.
+Phase 5 — Production Readiness is in progress. The development target is
+`1.0.0-SNAPSHOT`. The latest release is [v0.2.0](CHANGELOG.md#020---2026-12-30).
 
 Phase 4 — Distributed Workflows is complete. Kafka infrastructure
 and transactional outbox recording are implemented. Business operations
@@ -63,7 +64,7 @@ platform does not send email, SMS or push notifications.
 | 2 | Registration | Completed |
 | 3 | Waitlist & Automatic Promotion | Completed |
 | 4 | Distributed Workflows | Completed |
-| 5 | Production Readiness | Planned |
+| 5 | Production Readiness | In progress |
 
 See the [project roadmap](docs/roadmap.md) for detailed milestones.
 
@@ -153,6 +154,9 @@ and the Architecture Decision Records for further details.
 | JUnit | Automated testing |
 | Mockito | Test doubles |
 | Testcontainers | PostgreSQL, Redis and Kafka integration testing |
+| ArchUnit | Hexagonal architecture and module boundaries |
+| JaCoCo | Instruction, line and branch coverage |
+| GitHub Actions | Continuous integration |
 | Checkstyle | Static code quality checks |
 | Spotless | Source code formatting |
 
@@ -253,6 +257,7 @@ The Makefile provides a consistent interface for common development tasks.
 | `make lint` | Run code quality checks |
 | `make test` | Execute automated tests |
 | `make e2e` | Run [distributed workflow tests](docs/operations/messaging.md#distributed-workflow-testing) |
+| `make coverage` | Generate JaCoCo HTML and XML reports |
 | `make check` | Run full Gradle verification |
 | `make verify` | Format and verify the project |
 | `make up` | Start local infrastructure |
@@ -260,14 +265,64 @@ The Makefile provides a consistent interface for common development tasks.
 | `make ps` | List running containers |
 | `make db` | Open the PostgreSQL console |
 
-### Verification
+### Quality Gates
+
+Use Java 25 and a running Docker engine. Testcontainers starts isolated
+PostgreSQL, Redis and Kafka instances independently of Docker Compose.
 
 ```bash
-make verify
+make check       # Same verification lifecycle as CI, without rewriting sources
+make verify      # Apply formatting locally, then run the checks
+make coverage    # Run tests as needed and generate both JaCoCo reports
 ```
 
-Docker must be running for PostgreSQL, Redis and Kafka integration tests.
-Testcontainers starts isolated instances independently of Docker Compose.
+`./gradlew check` runs Checkstyle, Spotless checks and the automated tests,
+including the distributed workflows. JaCoCo uses the same Gradle test task.
+Coverage is measured across production classes without a minimum threshold.
+
+| Report | Local path |
+|--------|------------|
+| Test results | `build/reports/tests/test/index.html` |
+| JUnit XML | `build/test-results/test/TEST-*.xml` |
+| JaCoCo HTML | `build/reports/jacoco/test/html/index.html` |
+| JaCoCo XML | `build/reports/jacoco/test/jacocoTestReport.xml` |
+
+The Task 5.1 baseline covers 331 passing tests on Java 25 with JaCoCo 0.8.16.
+
+| Measurement | Covered | Total | Coverage |
+|-------------|--------:|------:|---------:|
+| Instructions | 5,378 | 5,498 | 97.82% |
+| Lines | 1,258 | 1,289 | 97.60% |
+| Branches | 290 | 333 | 87.09% |
+
+### Architecture Tests
+
+[ArchitectureTest](src/test/java/io/github/zagetsus/events/ArchitectureTest.java)
+uses ArchUnit to inspect production bytecode. Run the rules independently
+with `./gradlew test --tests '*ArchitectureTest'`.
+
+- Domain code can use its own domain and the JDK. Application code can also
+  use its own application packages. Both layers exclude JDBC and external
+  frameworks, including Spring, Kafka, Redis, Jackson and Micrometer.
+- Module infrastructure can use its own module, external libraries and
+  shared observability. Other modules' implementations remain private.
+- Shared participation and messaging adapters connect the
+  [module contracts](docs/architecture/diagrams/module-boundaries.md)
+  through outbound ports and their models. Only `WaitlistRegistrationAdapter`
+  can call `WaitlistObservability` across this boundary for committed promotion metrics.
+
+### Continuous Integration
+
+The [quality gates workflow](.github/workflows/ci.yml) runs on pull requests
+targeting `main` and pushes to `main`. It uses Ubuntu 24.04, Temurin 25,
+the Gradle wrapper, cached dependencies and the runner's Docker engine.
+A new run supersedes older runs for the same pull request. Jobs time out
+after 30 minutes.
+
+Open the run in GitHub Actions to inspect failed steps and download
+`verification-reports` (tests and Checkstyle) and `jacoco-coverage`
+(HTML and XML). Artifacts are retained for 14 days. Failed runs upload
+available reports even when a later task could not run.
 
 ## Documentation
 
