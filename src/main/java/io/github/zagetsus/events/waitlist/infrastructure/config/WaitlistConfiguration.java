@@ -6,6 +6,7 @@ import io.github.zagetsus.events.waitlist.application.port.out.WaitlistParticipa
 import io.github.zagetsus.events.waitlist.application.port.out.WaitlistRepository;
 import io.github.zagetsus.events.waitlist.application.usecase.JoinWaitlistService;
 import io.github.zagetsus.events.waitlist.application.usecase.WithdrawWaitlistService;
+import io.github.zagetsus.events.waitlist.infrastructure.observability.WaitlistObservability;
 import java.time.Clock;
 import java.util.Objects;
 import org.springframework.context.annotation.Bean;
@@ -22,26 +23,30 @@ public class WaitlistConfiguration {
             WaitlistParticipationRepository participationRepository,
             WaitlistRepository waitlistRepository,
             Clock clock,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            WaitlistObservability observability) {
 
         var service = new JoinWaitlistService(participationRepository, waitlistRepository, clock);
 
         var transactionTemplate = createTransactionTemplate(transactionManager);
 
-        return command -> Objects.requireNonNull(transactionTemplate.execute(_ -> service.execute(command)));
+        return command -> observability.observeJoin(
+                () -> Objects.requireNonNull(transactionTemplate.execute(_ -> service.execute(command))));
     }
 
     @Bean
     WithdrawWaitlistUseCase withdrawWaitlistUseCase(
             WaitlistParticipationRepository participationRepository,
             WaitlistRepository waitlistRepository,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            WaitlistObservability observability) {
 
         var service = new WithdrawWaitlistService(participationRepository, waitlistRepository);
 
         var transactionTemplate = createTransactionTemplate(transactionManager);
 
-        return command -> transactionTemplate.executeWithoutResult(_ -> service.execute(command));
+        return command -> observability.observeWithdrawal(
+                () -> transactionTemplate.executeWithoutResult(_ -> service.execute(command)));
     }
 
     private TransactionTemplate createTransactionTemplate(PlatformTransactionManager transactionManager) {

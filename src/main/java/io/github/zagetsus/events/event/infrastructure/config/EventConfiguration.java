@@ -10,6 +10,7 @@ import io.github.zagetsus.events.event.application.port.out.EventRepository;
 import io.github.zagetsus.events.event.application.usecase.CancelEventService;
 import io.github.zagetsus.events.event.application.usecase.CreateEventService;
 import io.github.zagetsus.events.event.application.usecase.GetEventService;
+import io.github.zagetsus.events.event.infrastructure.observability.EventCancellationObservability;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -39,7 +40,8 @@ public class EventConfiguration {
     public CancelEventUseCase cancelEventUseCase(
             EventCancellationRepository eventRepository,
             EventParticipationInvalidator participationInvalidator,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            EventCancellationObservability observability) {
 
         var service = new CancelEventService(eventRepository, participationInvalidator);
 
@@ -49,6 +51,7 @@ public class EventConfiguration {
 
         transactionTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRED);
 
-        return command -> transactionTemplate.executeWithoutResult(_ -> service.execute(command));
+        return command -> observability.observeCancellation(
+                () -> transactionTemplate.executeWithoutResult(_ -> service.execute(command)));
     }
 }

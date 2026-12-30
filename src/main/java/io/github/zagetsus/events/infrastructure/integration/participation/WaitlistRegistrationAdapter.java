@@ -3,6 +3,7 @@ package io.github.zagetsus.events.infrastructure.integration.participation;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationWaitlistRepository;
 import io.github.zagetsus.events.registration.application.port.out.WaitlistCandidate;
 import io.github.zagetsus.events.waitlist.application.port.out.WaitlistRepository;
+import io.github.zagetsus.events.waitlist.infrastructure.observability.WaitlistObservability;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -11,10 +12,12 @@ import org.springframework.stereotype.Component;
 public class WaitlistRegistrationAdapter implements RegistrationWaitlistRepository {
 
     private final WaitlistRepository waitlistRepository;
+    private final WaitlistObservability observability;
 
-    public WaitlistRegistrationAdapter(WaitlistRepository waitlistRepository) {
+    public WaitlistRegistrationAdapter(WaitlistRepository waitlistRepository, WaitlistObservability observability) {
 
         this.waitlistRepository = waitlistRepository;
+        this.observability = observability;
     }
 
     @Override
@@ -37,6 +40,12 @@ public class WaitlistRegistrationAdapter implements RegistrationWaitlistReposito
 
         entry.promote();
 
-        return waitlistRepository.updateStatus(entry);
+        var promoted = waitlistRepository.updateStatus(entry);
+
+        if (promoted) {
+            observability.recordPromotionAfterCommit();
+        }
+
+        return promoted;
     }
 }
