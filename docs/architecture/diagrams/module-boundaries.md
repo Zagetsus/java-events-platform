@@ -117,6 +117,19 @@ The listener returns after a successful database commit or dead-letter
 acknowledgment. The container then commits the offset. The notifications
 module derives recipients exclusively from the incoming payload.
 
+## Event Query Cache
+
+```mermaid
+flowchart LR
+    GET[GetEventUseCase] -->|Enabled outside transaction| CACHE[RedisEventCache]
+    CACHE -->|JSON with TTL| REDIS[(Redis)]
+    CACHE -->|Miss or failure| QUERY[GetEventService]
+    QUERY --> PG[(PostgreSQL)]
+    GET -->|Disabled or transactional| QUERY
+    CANCEL[CancelEventUseCase] -->|After commit only| EVICT[Delete cached key]
+    EVICT --> REDIS
+```
+
 ## Transaction Configuration
 
 ```mermaid

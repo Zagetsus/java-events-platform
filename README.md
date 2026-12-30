@@ -139,6 +139,7 @@ and the Architecture Decision Records for further details.
 | PostgreSQL | Transactional database |
 | Spring JdbcClient | Explicit JDBC persistence |
 | Flyway | Database schema migrations |
+| Spring Data Redis | Optional event details cache |
 | Apache Kafka & Spring Kafka | Local broker and client infrastructure |
 
 ### Development & Quality
@@ -150,7 +151,7 @@ and the Architecture Decision Records for further details.
 | Docker | Local infrastructure |
 | JUnit | Automated testing |
 | Mockito | Test doubles |
-| Testcontainers | PostgreSQL and Kafka integration testing |
+| Testcontainers | PostgreSQL, Redis and Kafka integration testing |
 | Checkstyle | Static code quality checks |
 | Spotless | Source code formatting |
 
@@ -166,7 +167,6 @@ and the Architecture Decision Records for further details.
 
 ### Planned Technologies
 
-- Redis
 - OpenTelemetry
 - Prometheus
 - Grafana
@@ -196,6 +196,27 @@ make run
 ```
 
 Flyway applies the database migrations during application startup.
+
+### Optional Event Query Cache
+
+Compose starts Redis 7.4 Alpine on `127.0.0.1:6379`. The cache is disabled
+by default. After `make up`, enable it with the following command.
+
+```bash
+EVENT_CACHE_ENABLED=true EVENT_CACHE_TTL=30s make run
+```
+
+Set `REDIS_HOST` and `REDIS_PORT` to override localhost and 6379.
+Connection and command timeouts default to 500 ms each
+(`spring.data.redis.connect-timeout` and `spring.data.redis.timeout`).
+Redis is excluded from application health because it is optional.
+
+Only `GET /api/v1/events/{eventId}` uses cached details. Transactional
+reads bypass Redis. Misses, corrupt JSON and Redis outages fall back to
+PostgreSQL. Missing events are never cached. Cancellation evicts after
+commit. A failed eviction or a concurrent stale fill may temporarily
+return OPEN after cancellation. TTL runs from the last fill.
+See [ADR-0009](docs/architecture/ADR/0009-adopt-redis-for-event-query-caching.md) for limitations.
 
 ### API Documentation
 
@@ -243,7 +264,7 @@ The Makefile provides a consistent interface for common development tasks.
 make verify
 ```
 
-Docker must be running for PostgreSQL and Kafka integration tests.
+Docker must be running for PostgreSQL, Redis and Kafka integration tests.
 Testcontainers starts isolated instances independently of Docker Compose.
 
 ## Documentation
@@ -260,6 +281,7 @@ Testcontainers starts isolated instances independently of Docker Compose.
 - [ADR-0006 — Adopt Transactional Outbox Pattern](docs/architecture/ADR/0006-adopt-transactional-outbox-pattern.md)
 - [ADR-0007 — Polling Outbox Relay](docs/architecture/ADR/0007-poll-transactional-outbox.md)
 - [ADR-0008 — Transactional Inbox](docs/architecture/ADR/0008-adopt-transactional-inbox.md)
+- [ADR-0009 — Redis Event Query Cache](docs/architecture/ADR/0009-adopt-redis-for-event-query-caching.md)
 
 ### Domain
 

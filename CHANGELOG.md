@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Optional Redis 7.4 event details cache with JSON, expiry and PostgreSQL fallback.
+- Transactional query bypass and post-commit cancellation eviction.
+
 - Optional asynchronous Kafka notification processing for all seven version 1 contracts.
 - Flyway V7 inbox and notification tables with atomic message UUID deduplication.
 - Record-level offset commits, infrastructure retries and acknowledged dead-letter recovery.

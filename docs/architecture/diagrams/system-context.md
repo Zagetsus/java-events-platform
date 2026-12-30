@@ -23,6 +23,9 @@ flowchart LR
         OBS --> ACT["Actuator"]
     end
 
+    CFG -->|Non-transactional event queries| CACHE[Optional event details cache]
+    CACHE --> REDIS[(Redis)]
+    CACHE -->|Miss or failure| JDBC
     JDBC --> PG[(PostgreSQL)]
     PG -->|Committed outbox| RELAY[Optional polling relay]
     RELAY -->|Integration events| KAFKA[Apache Kafka]
@@ -49,17 +52,16 @@ flowchart LR
 
     APP -->|Optional integration relay| KAFKA["Apache Kafka"]
     KAFKA --> NOTIFICATIONS["Notification Persistence"]
-    APP -.->|Where justified| REDIS[(Redis)]
+    APP -->|Optional event details| REDIS[(Redis)]
 
     classDef current fill:#163628,stroke:#238636,color:#F5F5F5
     classDef planned fill:#32151B,stroke:#9E1B32,color:#F5F5F5
 
     class APP,PG,KAFKA,NOTIFICATIONS current
-    class REDIS planned
+    class REDIS current
 ```
 
-Dashed connections represent planned capabilities rather than
-deployed infrastructure.
+PostgreSQL remains authoritative. Redis never coordinates participation.
 
 The distributed workflow design will be refined during Phase 4.
 
