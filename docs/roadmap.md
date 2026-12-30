@@ -1,4 +1,31 @@
-# Roadmap
+<p align="center">
+  <sub>THE WOLF · JAVA EVENTS PLATFORM</sub>
+</p>
+
+<p align="center">
+  <img src="../.github/assets/java-events-platform.png"
+       alt="Java Events Platform"
+       width="180" />
+</p>
+
+<h1 align="center">Development Roadmap</h1>
+
+<p align="center">
+  Architectural evolution, engineering milestones and future capabilities.
+</p>
+
+<p align="center">
+  <img alt="Progress" src="https://img.shields.io/badge/Progress-3%20of%205%20phases%20completed-238636?style=flat-square" />
+  <img alt="Next Phase" src="https://img.shields.io/badge/Next-Phase%204-4169E1?style=flat-square" />
+</p>
+
+<p align="center">
+  <a href="../README.md">Project Overview</a> •
+  <a href="architecture/overview.md">Architecture</a> •
+  <a href="domain/business-rules.md">Business Rules</a>
+</p>
+
+---
 
 ## Phase 1 — Foundation
 
@@ -19,31 +46,41 @@
 
 ## Phase 3 — Waitlist
 
-- [ ] Add participants to a waitlist when capacity is reached
-- [ ] Define deterministic FIFO ordering
-- [ ] Allow participants to withdraw from the waitlist
-- [ ] Automatically promote participants when capacity becomes available
-- [ ] Prevent conflicting registrations and waitlist entries
-- [ ] Handle event cancellation across participation models
-- [ ] Ensure transactional consistency under concurrent operations
-- [ ] Add waitlist integration and concurrency tests
-- [ ] Add waitlist and promotion observability
+- [x] Add participants to a waitlist when capacity is reached
+- [x] Define deterministic FIFO ordering
+- [x] Allow participants to withdraw from the waitlist
+- [x] Automatically promote participants when capacity becomes available
+- [x] Prevent conflicting registrations and waitlist entries
+- [x] Handle event cancellation across participation models
+- [x] Ensure transactional consistency under concurrent operations
+- [x] Add waitlist integration and concurrency tests
+- [x] Expose waitlist management and event cancellation through REST APIs
+- [x] Extend OpenAPI contracts
+- [x] Add waitlist, promotion and event cancellation observability
 
-## Phase 4 — Distributed workflows
+## Phase 4 — Distributed Workflows
 
 - [ ] Introduce Kafka for domain events
 - [ ] Add asynchronous notifications
 - [ ] Introduce Redis where caching or coordination is justified
 
-## Phase 5 — Production readiness
+## Phase 5 — Production Readiness
 
 - [x] Establish application observability foundation
 - [x] Establish integration testing infrastructure
 - [x] Establish concurrency and overbooking prevention
 - [x] Establish automated code quality checks
 - [x] Enforce Conventional Commits and Git hooks
+- [ ] Implement authentication and organizer authorization
 - [ ] Introduce distributed tracing
+- [ ] Establish metrics collection and centralized logging
 - [ ] Configure monitoring dashboards and alerting
 - [ ] Implement CI/CD pipeline
 - [ ] Perform load and stress testing
 - [ ] Define service-level objectives (SLOs)
+
+---
+
+<p align="center">
+    <sub>THE WOLF · BUILD • LEARN • EVOLVE</sub>
+</p>

@@ -1,38 +1,156 @@
-# Java Events Platform
+<p align="center">
+  <sub>THE WOLF · ENGINEERING</sub>
+</p>
 
-Event management platform focused on limited capacity, registrations,
-waitlists and event-driven workflows.
+<p align="center">
+  <img src=".github/assets/java-events-platform.png"
+       alt="Java Events Platform"
+       width="200" />
+</p>
 
-## Status
+<h1 align="center">Java Events Platform</h1>
 
-🚧 Active development — Phase 3: Waitlist & Automatic Promotion.
+<p align="center">
+  Event management platform focused on transactional consistency,
+  limited capacity, deterministic waitlists and reliable participant workflows.
+</p>
 
-## Main goals
+<p align="center">
+  <img alt="Java" src="https://img.shields.io/badge/Java-25-9E1B32?style=flat-square&logo=openjdk&logoColor=white" />
+  <img alt="Spring Boot" src="https://img.shields.io/badge/Spring%20Boot-6DB33F?style=flat-square&logo=springboot&logoColor=white" />
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white" />
+  <img alt="Gradle" src="https://img.shields.io/badge/Gradle-02303A?style=flat-square&logo=gradle&logoColor=white" />
+  <img alt="Status" src="https://img.shields.io/badge/Phase%203-Completed-238636?style=flat-square" />
+</p>
 
-- Model events with limited capacity
-- Handle registrations and cancellations
-- Support waitlists
-- Explore concurrency and overbooking prevention
-- Introduce event-driven workflows where they make sense
+<p align="center">
+  <a href="#overview">Overview</a> •
+  <a href="#architecture">Architecture</a> •
+  <a href="#getting-started">Getting Started</a> •
+  <a href="#documentation">Documentation</a> •
+  <a href="docs/roadmap.md">Roadmap</a>
+</p>
 
-## Technology stack
+---
 
-### Current
+## Overview
 
-- Java 25
-- Spring Boot
-- Gradle
-- PostgreSQL
-- Spring JdbcClient
-- Flyway
-- Docker
-- JUnit
-- Testcontainers
-- Checkstyle & Spotless
-- Spring Boot Actuator & Micrometer
-- OpenAPI & Scalar
+Java Events Platform explores the design and implementation of a
+transactionally consistent event management system.
 
-### Planned
+The project focuses on realistic engineering challenges, including concurrent
+operations, capacity constraints, business invariants, modular boundaries,
+database consistency and operational observability.
+
+Distributed components are introduced incrementally, when justified by
+concrete architectural requirements.
+
+## Current Status
+
+Phase 3 — Waitlist & Automatic Promotion has been completed.
+
+The next development phase will focus on distributed workflows and
+asynchronous domain event processing.
+
+| Phase | Scope | Status |
+|-------|-------|--------|
+| 1 | Foundation | Completed |
+| 2 | Registration | Completed |
+| 3 | Waitlist & Automatic Promotion | Completed |
+| 4 | Distributed Workflows | Next |
+| 5 | Production Readiness | Planned |
+
+See the [project roadmap](docs/roadmap.md) for detailed milestones.
+
+## Features
+
+### Event Management
+
+- Event creation and retrieval
+- Event lifecycle management
+- Limited event capacity
+- Transactional event cancellation
+
+### Registration Management
+
+- Participant registration and cancellation
+- Duplicate registration prevention
+- Capacity enforcement
+- Concurrent registration coordination
+- Waitlist priority enforcement
+
+### Waitlist Management
+
+- Explicit participant enrollment
+- Deterministic FIFO ordering
+- Participant withdrawal
+- Automatic transactional promotion
+- Independent participation lifecycles
+- Consistent invalidation during event cancellation
+
+### Observability
+
+- Spring Boot Actuator management endpoints
+- Application health information
+- Business operation metrics
+- Event lock acquisition metrics
+- Transaction-aware promotion counter
+- Structured logging
+
+## Architecture
+
+The platform follows a modular monolith architecture, guided by
+Domain-Driven Design and Hexagonal Architecture principles.
+
+Core modules maintain explicit business responsibilities, while
+cross-module workflows are coordinated through application ports
+and infrastructure integration adapters.
+
+PostgreSQL is the authoritative source of transactional state.
+
+Operations affecting event capacity are coordinated through
+event-level pessimistic locking, database constraints and shared
+transactional boundaries.
+
+See the [architecture overview](docs/architecture/overview.md)
+and the Architecture Decision Records for further details.
+
+## Technology Stack
+
+### Application & Persistence
+
+| Technology | Purpose |
+|------------|---------|
+| Java 25 | Programming language |
+| Spring Boot | Application framework |
+| PostgreSQL | Transactional database |
+| Spring JdbcClient | Explicit JDBC persistence |
+| Flyway | Database schema migrations |
+
+### Development & Quality
+
+| Technology | Purpose |
+|------------|---------|
+| Gradle Kotlin DSL | Build automation |
+| GNU Make | Development workflow |
+| Docker | Local infrastructure |
+| JUnit | Automated testing |
+| Mockito | Test doubles |
+| Testcontainers | PostgreSQL integration testing |
+| Checkstyle | Static code quality checks |
+| Spotless | Source code formatting |
+
+### API & Observability
+
+| Technology | Purpose |
+|------------|---------|
+| OpenAPI | API contracts |
+| Scalar | Interactive API documentation |
+| Spring Boot Actuator | Management endpoints |
+| Micrometer | Application and business metrics |
+| SLF4J | Structured application logging |
+
+### Planned Technologies
 
 - Apache Kafka
 - Redis
@@ -41,3 +159,118 @@ waitlists and event-driven workflows.
 - Grafana
 - Loki
 - Tempo
+
+Planned technologies are not required to run the current implementation.
+
+## Getting Started
+
+### Prerequisites
+
+- Java 25
+- Docker with Docker Compose
+- GNU Make
+
+### Start Infrastructure
+
+```bash
+make up
+```
+
+### Run the Application
+
+```bash
+make run
+```
+
+Flyway applies the database migrations during application startup.
+
+### API Documentation
+
+| Resource | URL |
+|----------|-----|
+| Scalar API Reference | http://localhost:8080/docs |
+| OpenAPI Specification | http://localhost:8080/v3/api-docs |
+| Application Health | http://localhost:8080/actuator/health |
+| Application Information | http://localhost:8080/actuator/info |
+| Application Metrics | http://localhost:8080/actuator/metrics |
+
+### API Endpoints
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/v1/events` | Create an event |
+| GET | `/api/v1/events/{eventId}` | Retrieve an event |
+| POST | `/api/v1/events/{eventId}/cancel` | Cancel an event |
+| POST | `/api/v1/events/{eventId}/registrations` | Register a participant |
+| DELETE | `/api/v1/events/{eventId}/registrations/{registrationId}` | Cancel a registration |
+| POST | `/api/v1/events/{eventId}/waitlist` | Join an event waitlist |
+| DELETE | `/api/v1/events/{eventId}/waitlist/{entryId}` | Withdraw from a waitlist |
+
+## Development Workflow
+
+The Makefile provides a consistent interface for common development tasks.
+
+| Command | Description |
+|---------|-------------|
+| `make help` | Display available commands |
+| `make run` | Start the application |
+| `make format` | Format source code |
+| `make lint` | Run code quality checks |
+| `make test` | Execute automated tests |
+| `make check` | Run full Gradle verification |
+| `make verify` | Format and verify the project |
+| `make up` | Start local infrastructure |
+| `make down` | Stop local infrastructure |
+| `make ps` | List running containers |
+| `make db` | Open the PostgreSQL console |
+
+### Verification
+
+```bash
+make verify
+```
+
+Docker must be running to execute PostgreSQL integration tests
+through Testcontainers.
+
+## Documentation
+
+### Architecture
+
+- [Architecture Overview](docs/architecture/overview.md)
+- [Architecture Diagram Catalog](docs/architecture/overview.md#diagram-catalog)
+- [ADR-0001 — Adopt Modular Monolith Architecture](docs/architecture/ADR/0001-adopt-modular-monolith.md)
+- [ADR-0002 — Adopt PostgreSQL and JDBC Persistence](docs/architecture/ADR/0002-adopt-postgresql-and-jdbc-persistence.md)
+- [ADR-0003 — Ensure Transactional Capacity Consistency](docs/architecture/ADR/0003-ensure-transactional-capacity-consistency.md)
+- [ADR-0004 — Adopt Transactional Waitlist Promotion](docs/architecture/ADR/0004-adopt-transactional-waitlist-promotion.md)
+
+### Domain
+
+- [Business Rules](docs/domain/business-rules.md)
+- [Domain Glossary](docs/domain/glossary.md)
+
+### Operations
+
+- [Observability](docs/operations/observability.md)
+
+### Project
+
+- [Roadmap](docs/roadmap.md)
+- [Contributing Guidelines](.github/CONTRIBUTING.md)
+
+## Current Limitations
+
+The platform is under active development and is not yet intended
+for production deployment.
+
+Organizer authorization, asynchronous notifications, distributed tracing,
+centralized monitoring and production deployment workflows are not yet
+fully implemented.
+
+Management endpoints must be secured before public exposure.
+
+---
+
+<p align="center">
+    <sub>THE WOLF · BUILD • LEARN • EVOLVE</sub>
+</p>

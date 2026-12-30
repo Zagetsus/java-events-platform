@@ -171,6 +171,38 @@ Concurrent requests must execute within independent
 transactions, and assertions must verify the final
 persisted state.
 
+## Implementation Notes — Phase 3
+
+The event-level locking protocol is now applied across the
+implemented participation workflows:
+
+- Participant registration and cancellation.
+- Waitlist enrollment and withdrawal.
+- Automatic waitlist promotion.
+- Event cancellation and participation invalidation.
+
+All these workflows coordinate through the same event row and
+execute within transaction boundaries using READ COMMITTED
+isolation.
+
+The database remains responsible for uniqueness guarantees within
+each persistence model. Cross-model participation consistency
+is enforced through shared application transaction boundaries.
+
+Concurrency and rollback scenarios are validated using real
+PostgreSQL integration tests.
+
+The SQL examples in this ADR illustrate the consistency strategy.
+The Flyway migrations remain the authoritative database schema.
+
+See [ADR-0004](0004-adopt-transactional-waitlist-promotion.md)
+for the waitlist-specific transactional protocol.
+
+### Related Domain Rules
+
+- [Business Rules](../../domain/business-rules.md)
+- [Domain Glossary](../../domain/glossary.md)
+
 ## Related Decisions
 
 - [ADR-0001 — Adopt Modular Monolith Architecture](0001-adopt-modular-monolith.md)

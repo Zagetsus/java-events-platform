@@ -1,0 +1,64 @@
+<sub>THE WOLF · JAVA EVENTS PLATFORM</sub>
+
+# System Context
+
+## Current System
+
+The application is deployed as a single Spring Boot modular monolith.
+Clients interact with REST endpoints, while developers and operators
+use the API documentation and management endpoints.
+
+```mermaid
+flowchart LR
+    USER["Participant / Organizer"] -->|HTTP / JSON| API
+    DEV["Developer / Operator"] --> DOCS
+    DEV --> ACT
+
+    subgraph APP["Java Events Platform"]
+        DOCS["Scalar / OpenAPI"] --> API["REST API"]
+        API --> CFG["Use Case Configuration"]
+        CFG --> CORE["Business Modules"]
+        CORE --> JDBC["JDBC Adapters"]
+        CFG --> OBS["Business Observability"]
+        OBS --> ACT["Actuator"]
+    end
+
+    JDBC --> PG[(PostgreSQL)]
+
+    classDef core fill:#32151B,stroke:#9E1B32,color:#F5F5F5
+    classDef infra fill:#172637,stroke:#7DA6D9,color:#F5F5F5
+
+    class CORE,API core
+    class JDBC,PG,ACT,OBS,DOCS,CFG infra
+```
+
+Organizer authorization is planned and is not currently enforced
+by the application.
+
+## Planned Evolution
+
+```mermaid
+flowchart LR
+    APP["Java Events Platform"] --> PG[(PostgreSQL)]
+
+    APP -.->|Domain events| KAFKA["Apache Kafka"]
+    KAFKA -.-> NOTIFICATIONS["Notification Workflows"]
+    APP -.->|Where justified| REDIS[(Redis)]
+
+    classDef current fill:#163628,stroke:#238636,color:#F5F5F5
+    classDef planned fill:#32151B,stroke:#9E1B32,color:#F5F5F5
+
+    class APP,PG current
+    class KAFKA,NOTIFICATIONS,REDIS planned
+```
+
+Dashed connections represent planned capabilities rather than
+deployed infrastructure.
+
+The distributed workflow design will be refined during Phase 4.
+
+[Back to Architecture Overview](../overview.md)
+
+---
+
+<sub>THE WOLF · BUILD • LEARN • EVOLVE</sub>

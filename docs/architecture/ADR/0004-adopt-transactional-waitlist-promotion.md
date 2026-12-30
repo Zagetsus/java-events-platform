@@ -170,6 +170,54 @@ active waitlist entries without triggering participant promotion.
   </div>
 </div>
 
+## Implementation Notes — Phase 3
+
+The transactional waitlist strategy has been implemented using
+an independent domain model and PostgreSQL persistence.
+
+The implementation includes:
+
+- Deterministic FIFO ordering using database-generated identity sequences.
+- Partial unique indexes for active waitlist entries.
+- Conditional persistence updates protecting terminal states.
+- Explicit REST operations for enrollment and withdrawal.
+- Synchronous promotion within the registration cancellation transaction.
+- Cross-module participation coordination through infrastructure adapters.
+- Event cancellation without automatic promotion.
+
+### Observability
+
+Waitlist enrollment and withdrawal are instrumented through
+business operation timers and structured logs.
+
+The promotion counter is incremented only after confirmation
+of the enclosing database transaction.
+
+Rolled-back promotions must not contribute to the successful
+promotion count.
+
+### Validation Strategy
+
+The implementation is validated through domain, application,
+persistence, concurrency and observability tests.
+
+Validation covers:
+
+- Duplicate active waitlist entries.
+- Deterministic queue ordering.
+- Enrollment and withdrawal eligibility.
+- Automatic promotion and waitlist priority.
+- Concurrent enrollment, cancellation and withdrawal.
+- Rollback of incomplete promotion workflows.
+- Event cancellation and participation invalidation.
+- Commit-aware promotion metrics.
+
+### Related Domain Rules
+
+- [Business Rules](../../domain/business-rules.md)
+- [Domain Glossary](../../domain/glossary.md)
+- [Observability](../../operations/observability.md)
+
 ## Related Decisions
 
 - [ADR-0001 — Adopt Modular Monolith Architecture](0001-adopt-modular-monolith.md)
