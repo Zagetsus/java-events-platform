@@ -1,0 +1,11 @@
+package io.github.zagetsus.events.waitlist.infrastructure.adapter.in.web.dto;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotNull;
+import java.util.UUID;
+
+@Schema(description = "Data required to join an event waitlist")
+public record JoinWaitlistRequest(
+        @NotNull
+        @Schema(description = "Unique identifier of the participant", example = "a20b4be1-f85d-4c17-b72d-d673e8445878")
+        UUID participantId) {}

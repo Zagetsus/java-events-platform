@@ -13,7 +13,8 @@ public class OpenApiConfiguration {
         return new OpenAPI()
                 .info(new Info().title("Java Events Platform").version("v1").description("""
                                 Event management platform focused on registrations,
-                                capacity consistency and event-driven workflows.
+                                waitlist management, capacity consistency, transactional
+                                workflows and event-driven architecture.
 
                                 Developed by THE WOLF.
                                 """));

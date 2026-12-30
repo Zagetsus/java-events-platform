@@ -1,6 +1,9 @@
 package io.github.zagetsus.events.event.infrastructure.adapter.in.web;
 
+import io.github.zagetsus.events.event.application.exception.EventCancellationRejectedException;
 import io.github.zagetsus.events.event.application.exception.EventNotFoundException;
+import io.github.zagetsus.events.event.application.port.in.CancelEventCommand;
+import io.github.zagetsus.events.event.application.port.in.CancelEventUseCase;
 import io.github.zagetsus.events.event.application.port.in.CreateEventCommand;
 import io.github.zagetsus.events.event.application.port.in.CreateEventUseCase;
 import io.github.zagetsus.events.event.application.port.in.GetEventUseCase;
@@ -37,10 +40,15 @@ public class EventController {
 
     private final CreateEventUseCase createEventUseCase;
     private final GetEventUseCase getEventUseCase;
+    private final CancelEventUseCase cancelEventUseCase;
 
-    public EventController(CreateEventUseCase createEventUseCase, GetEventUseCase getEventUseCase) {
+    public EventController(
+            CreateEventUseCase createEventUseCase,
+            GetEventUseCase getEventUseCase,
+            CancelEventUseCase cancelEventUseCase) {
         this.createEventUseCase = createEventUseCase;
         this.getEventUseCase = getEventUseCase;
+        this.cancelEventUseCase = cancelEventUseCase;
     }
 
     @Operation(summary = "Create an event", description = """
@@ -137,6 +145,53 @@ public class EventController {
         return ResponseEntity.ok(GetEventResponse.from(event));
     }
 
+    @Operation(summary = "Cancel an event", description = """
+        Cancels an open event and invalidates its active participation.
+
+        Confirmed registrations are cancelled and waiting entries
+        are invalidated without promoting participants.
+
+        All changes are performed atomically.
+        """)
+    @ApiResponse(responseCode = "204", description = "Event successfully cancelled", content = @Content)
+    @ApiResponse(
+            responseCode = "400",
+            description = "Invalid event identifier",
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(
+            responseCode = "404",
+            description = "Event not found",
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(
+            responseCode = "409",
+            description = "Event cancellation is not allowed",
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemDetail.class),
+                            examples = @ExampleObject(name = "Cancellation not allowed", value = """
+                        {
+                            "title": "Event cancellation rejected",
+                            "status": 409,
+                            "detail": "Only open events can be cancelled",
+                            "reason": "CANCELLATION_NOT_ALLOWED"
+                        }
+                        """)))
+    @PostMapping("/{eventId}/cancel")
+    public ResponseEntity<Void> cancel(
+            @Parameter(description = "Unique identifier of the event") @PathVariable("eventId") UUID eventId) {
+
+        cancelEventUseCase.execute(new CancelEventCommand(eventId));
+
+        return ResponseEntity.noContent().build();
+    }
+
     @ExceptionHandler(InvalidEventException.class)
     public ProblemDetail handleInvalidEvent(InvalidEventException exception) {
         var problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
@@ -151,6 +206,27 @@ public class EventController {
         var problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
 
         problem.setTitle("Event not found");
+
+        return problem;
+    }
+
+    @ExceptionHandler(EventCancellationRejectedException.class)
+    public ProblemDetail handleEventCancellationRejected(EventCancellationRejectedException exception) {
+
+        var status = switch (exception.getReason()) {
+            case EVENT_NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case CANCELLATION_NOT_ALLOWED -> HttpStatus.CONFLICT;
+        };
+
+        var title = switch (exception.getReason()) {
+            case EVENT_NOT_FOUND -> "Event not found";
+            case CANCELLATION_NOT_ALLOWED -> "Event cancellation rejected";
+        };
+
+        var problem = ProblemDetail.forStatusAndDetail(status, exception.getMessage());
+
+        problem.setTitle(title);
+        problem.setProperty("reason", exception.getReason().name());
 
         return problem;
     }

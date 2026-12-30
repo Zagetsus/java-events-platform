@@ -109,7 +109,8 @@ class RegistrationControllerTest {
     @CsvSource({
         "EVENT_NOT_OPEN,Event is not open for registrations",
         "DUPLICATE_REGISTRATION,Participant already has a confirmed registration",
-        "CAPACITY_REACHED,Event capacity has been reached"
+        "CAPACITY_REACHED,Event capacity has been reached",
+        "WAITLIST_PRIORITY,Waiting participants have priority"
     })
     void shouldReturnConflictWhenRegistrationIsRejected(Reason reason, String detail) throws Exception {
         when(registerParticipantUseCase.execute(new RegisterParticipantCommand(EVENT_ID, PARTICIPANT_ID)))
