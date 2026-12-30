@@ -27,8 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Transactional outbox persistence using PostgreSQL and JDBC.
 - Atomic business state and outbox persistence guarantees.
 - Transactional integration event recording across event, registration and waitlist workflows.
-- Versioned integration event contract catalog.
-- Rollback and promotion consistency tests for outbox messages.
+- [Contract catalog](docs/messaging/event-contracts.md) for all seven version 1 integration events.
+- PostgreSQL workflow tests for message contents, counts, rejections and concurrent cancellation.
+- Outbox failure tests for registration, automatic promotion and event cancellation.
+- Scoped outbox cleanup in integration test fixtures.
 
 ## [0.1.0] - 2026-12-30
 

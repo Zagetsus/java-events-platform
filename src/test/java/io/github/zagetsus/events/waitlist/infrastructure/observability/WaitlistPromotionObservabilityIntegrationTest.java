@@ -73,6 +73,11 @@ class WaitlistPromotionObservabilityIntegrationTest {
         }
 
         jdbcClient
+                .sql("DELETE FROM outbox_messages WHERE event_id = :eventId")
+                .param("eventId", eventId)
+                .update();
+
+        jdbcClient
                 .sql("DELETE FROM waitlist_entries WHERE event_id = :eventId")
                 .param("eventId", eventId)
                 .update();

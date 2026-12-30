@@ -16,7 +16,7 @@
 
 <p align="center">
   <img alt="Progress" src="https://img.shields.io/badge/Progress-3%20of%205%20phases%20completed-238636?style=flat-square" />
-  <img alt="Next Phase" src="https://img.shields.io/badge/Next-Phase%204-4169E1?style=flat-square" />
+  <img alt="Current Phase" src="https://img.shields.io/badge/Current-Phase%204-4169E1?style=flat-square" />
 </p>
 
 <p align="center">
@@ -60,7 +60,10 @@
 
 ## Phase 4 — Distributed Workflows
 
-- [ ] Introduce Kafka for domain events
+- [x] 4.1 — Configure [Kafka infrastructure](operations/messaging.md) and verify broker connectivity
+- [x] 4.2A — Implement transactional outbox persistence in PostgreSQL
+- [x] 4.2B — Record [versioned integration events](messaging/event-contracts.md) and verify workflow rollback
+- [ ] Publish committed outbox messages to Kafka
 - [ ] Add asynchronous notifications
 - [ ] Introduce Redis where caching or coordination is justified
 

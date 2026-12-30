@@ -1,0 +1,127 @@
+<sub>THE WOLF · JAVA EVENTS PLATFORM</sub>
+
+# Integration Event Contracts
+
+The platform records seven integration event types in the PostgreSQL
+transactional outbox. These contracts describe committed messages.
+Kafka publication and asynchronous consumers are planned.
+
+## Envelope
+
+Each row in `outbox_messages` represents one message. The combination
+of `event_type` and `event_version` identifies its payload contract.
+
+| Column | Type | Meaning |
+|--------|------|---------|
+| `id` | UUID | Unique message identifier. Use this to recognize a redelivery. |
+| `event_id` | UUID | Business event shared by related registrations and waitlist entries. |
+| `event_type` | Text | Lifecycle occurrence listed below. |
+| `event_version` | Integer | Positive contract version. All current contracts use `1`. |
+| `occurred_at` | Timestamp with time zone | Time of the business operation, supplied by the application clock. |
+| `payload` | JSONB | Event-specific JSON object. |
+
+The database assigns `outbox_sequence` for deterministic selection.
+Sequence values may have gaps and do not establish global commit order.
+The database also supplies `created_at`. The `published_at` column remains
+null until a future relay records publication. These three columns are
+persistence metadata.
+
+All payload fields below are required and non-null. UUIDs are JSON strings.
+Field order has no significance. Incompatible changes require a new version
+of the affected event type. Consumers should tolerate additional optional
+fields and distinguish versions explicitly.
+
+## Version 1
+
+Each successful operation records one message of the indicated type.
+A cancellation that promotes a waiting participant records two messages
+in the same transaction. Rejected operations and rolled-back transactions
+leave no new messages.
+
+### `event.created`
+
+Creating an open event records its organizer, title, start time and capacity.
+
+| Field | JSON type | Meaning |
+|-------|-----------|---------|
+| `organizerId` | String (UUID) | Event organizer |
+| `title` | String | Title after domain validation and trimming |
+| `startsAt` | String (ISO 8601 UTC) | Scheduled start time |
+| `capacity` | Integer | Maximum number of confirmed registrations |
+
+### `event.cancelled`
+
+Cancelling an open event records **one message for the entire event**.
+All confirmed registrations become cancelled and all waiting entries
+become invalidated. Terminal participation records remain unchanged.
+There are no individual cancellation, invalidation or promotion messages.
+Consumers tracking participation must apply this transition by `event_id`.
+
+| Field | JSON type | Meaning |
+|-------|-----------|---------|
+| `organizerId` | String (UUID) | Event organizer |
+
+### `registration.confirmed`
+
+Direct registration records a newly confirmed registration. Consumers
+tracking all confirmations must also handle `waitlist.promoted`.
+
+| Field | JSON type | Meaning |
+|-------|-----------|---------|
+| `registrationId` | String (UUID) | New registration |
+| `participantId` | String (UUID) | Registered participant |
+
+### `registration.cancelled`
+
+Cancelling an individual confirmed registration records the original
+registration and participant. If nobody is promoted, this is the only
+message for the operation.
+
+| Field | JSON type | Meaning |
+|-------|-----------|---------|
+| `registrationId` | String (UUID) | Cancelled registration |
+| `participantId` | String (UUID) | Participant who released the spot |
+
+### `waitlist.joined`
+
+Explicit enrollment records a new waiting entry. A rejected registration
+does not automatically enroll a participant. Rejoining creates a new entry.
+
+| Field | JSON type | Meaning |
+|-------|-----------|---------|
+| `waitlistEntryId` | String (UUID) | New waitlist entry |
+| `participantId` | String (UUID) | Waiting participant |
+
+### `waitlist.withdrawn`
+
+Withdrawing a waiting entry records the participant's departure from
+the queue. Event cancellation follows the separate bulk transition above.
+
+| Field | JSON type | Meaning |
+|-------|-----------|---------|
+| `waitlistEntryId` | String (UUID) | Withdrawn entry |
+| `participantId` | String (UUID) | Participant who withdrew |
+
+### `waitlist.promoted`
+
+Automatic promotion confirms the oldest eligible waiting participant.
+The application appends `registration.cancelled` first, then
+`waitlist.promoted` with a distinct message ID and the same `occurred_at`.
+The promotion represents both the entry transition and the new confirmed
+registration. **No additional `registration.confirmed` is emitted.**
+
+| Field | JSON type | Meaning |
+|-------|-----------|---------|
+| `waitlistEntryId` | String (UUID) | Promoted entry |
+| `registrationId` | String (UUID) | New confirmed registration for the promoted participant |
+| `participantId` | String (UUID) | Promoted participant |
+
+## Related Documentation
+
+- [Business Rules](../domain/business-rules.md)
+- [ADR-0006 — Adopt Transactional Outbox Pattern](../architecture/ADR/0006-adopt-transactional-outbox-pattern.md)
+- [Messaging Infrastructure](../operations/messaging.md)
+
+---
+
+<sub>THE WOLF · BUILD • LEARN • EVOLVE</sub>

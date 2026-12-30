@@ -20,7 +20,7 @@
   <img alt="Spring Boot" src="https://img.shields.io/badge/Spring%20Boot-6DB33F?style=flat-square&logo=springboot&logoColor=white" />
   <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white" />
   <img alt="Gradle" src="https://img.shields.io/badge/Gradle-02303A?style=flat-square&logo=gradle&logoColor=white" />
-  <img alt="Status" src="https://img.shields.io/badge/Phase%203-Completed-238636?style=flat-square" />
+  <img alt="Status" src="https://img.shields.io/badge/Phase%204-In%20Progress-4169E1?style=flat-square" />
 </p>
 
 <p align="center">
@@ -49,15 +49,16 @@ concrete architectural requirements.
 
 Phase 3 — Waitlist & Automatic Promotion has been completed.
 
-The next development phase will focus on distributed workflows and
-asynchronous domain event processing.
+Phase 4 — Distributed Workflows is in progress. Kafka infrastructure
+and transactional outbox recording are implemented. Business operations
+commit independently of broker availability. Kafka publication is planned.
 
 | Phase | Scope | Status |
 |-------|-------|--------|
 | 1 | Foundation | Completed |
 | 2 | Registration | Completed |
 | 3 | Waitlist & Automatic Promotion | Completed |
-| 4 | Distributed Workflows | Next |
+| 4 | Distributed Workflows | In progress |
 | 5 | Production Readiness | Planned |
 
 See the [project roadmap](docs/roadmap.md) for detailed milestones.
@@ -87,6 +88,12 @@ See the [project roadmap](docs/roadmap.md) for detailed milestones.
 - Automatic transactional promotion
 - Independent participation lifecycles
 - Consistent invalidation during event cancellation
+
+### Messaging
+
+- Local Apache Kafka broker in KRaft mode
+- Seven versioned integration event contracts
+- Atomic PostgreSQL outbox writes for event, registration and waitlist workflows
 
 ### Observability
 
@@ -126,6 +133,7 @@ and the Architecture Decision Records for further details.
 | PostgreSQL | Transactional database |
 | Spring JdbcClient | Explicit JDBC persistence |
 | Flyway | Database schema migrations |
+| Apache Kafka & Spring Kafka | Local broker and client infrastructure |
 
 ### Development & Quality
 
@@ -136,7 +144,7 @@ and the Architecture Decision Records for further details.
 | Docker | Local infrastructure |
 | JUnit | Automated testing |
 | Mockito | Test doubles |
-| Testcontainers | PostgreSQL integration testing |
+| Testcontainers | PostgreSQL and Kafka integration testing |
 | Checkstyle | Static code quality checks |
 | Spotless | Source code formatting |
 
@@ -152,7 +160,6 @@ and the Architecture Decision Records for further details.
 
 ### Planned Technologies
 
-- Apache Kafka
 - Redis
 - OpenTelemetry
 - Prometheus
@@ -230,8 +237,8 @@ The Makefile provides a consistent interface for common development tasks.
 make verify
 ```
 
-Docker must be running to execute PostgreSQL integration tests
-through Testcontainers.
+Docker must be running for PostgreSQL and Kafka integration tests.
+Testcontainers starts isolated instances independently of Docker Compose.
 
 ## Documentation
 
@@ -250,6 +257,11 @@ through Testcontainers.
 
 - [Business Rules](docs/domain/business-rules.md)
 - [Domain Glossary](docs/domain/glossary.md)
+
+### Messaging
+
+- [Integration Event Contracts](docs/messaging/event-contracts.md)
+- [Messaging Infrastructure](docs/operations/messaging.md)
 
 ### Operations
 
