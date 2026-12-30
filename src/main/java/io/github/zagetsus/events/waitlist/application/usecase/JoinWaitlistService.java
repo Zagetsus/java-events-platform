@@ -47,6 +47,11 @@ public class JoinWaitlistService implements JoinWaitlistUseCase {
             throw new WaitlistRejectedException(Reason.EVENT_NOT_OPEN, "Event is not open for waitlist enrollment");
         }
 
+        var now = clock.instant();
+        if (!now.isBefore(event.startsAt())) {
+            throw new WaitlistRejectedException(Reason.EVENT_ALREADY_STARTED, "Event has already started");
+        }
+
         if (participationRepository.existsConfirmedRegistration(event.id(), command.participantId())) {
 
             throw new WaitlistRejectedException(
@@ -64,7 +69,7 @@ public class JoinWaitlistService implements JoinWaitlistUseCase {
             throw new WaitlistRejectedException(Reason.CAPACITY_AVAILABLE, "Event still has available capacity");
         }
 
-        var entry = WaitlistEntry.join(event.id(), command.participantId(), clock.instant());
+        var entry = WaitlistEntry.join(event.id(), command.participantId(), now);
 
         waitlistRepository.save(entry);
 

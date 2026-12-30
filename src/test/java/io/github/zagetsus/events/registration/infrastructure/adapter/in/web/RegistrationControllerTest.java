@@ -107,6 +107,7 @@ class RegistrationControllerTest {
 
     @ParameterizedTest
     @CsvSource({
+        "EVENT_ALREADY_STARTED,Event has already started",
         "EVENT_NOT_OPEN,Event is not open for registrations",
         "DUPLICATE_REGISTRATION,Participant already has a confirmed registration",
         "CAPACITY_REACHED,Event capacity has been reached",

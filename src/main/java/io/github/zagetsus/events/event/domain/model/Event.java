@@ -2,10 +2,13 @@ package io.github.zagetsus.events.event.domain.model;
 
 import io.github.zagetsus.events.event.domain.exception.InvalidEventException;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.UUID;
 
 public final class Event {
+
+    public static final int MAX_TITLE_LENGTH = 255;
 
     private final UUID id;
     private final UUID organizerId;
@@ -30,19 +33,25 @@ public final class Event {
         Objects.requireNonNull(startsAt);
         Objects.requireNonNull(now);
 
-        if (title == null || title.isBlank()) {
+        var normalizedStart = startsAt.truncatedTo(ChronoUnit.MICROS);
+        var normalizedTitle = title == null ? "" : title.trim();
+        if (normalizedTitle.isBlank()) {
             throw new InvalidEventException("Event title must not be blank");
+        }
+
+        if (normalizedTitle.codePointCount(0, normalizedTitle.length()) > MAX_TITLE_LENGTH) {
+            throw new InvalidEventException("Event title must not exceed " + MAX_TITLE_LENGTH + " Unicode code points");
         }
 
         if (capacity <= 0) {
             throw new InvalidEventException("Event capacity must be positive");
         }
 
-        if (!startsAt.isAfter(now)) {
+        if (!normalizedStart.isAfter(now)) {
             throw new InvalidEventException("Event must start in the future");
         }
 
-        return new Event(id, organizerId, title.trim(), startsAt, capacity, EventStatus.OPEN);
+        return new Event(id, organizerId, normalizedTitle, normalizedStart, capacity, EventStatus.OPEN);
     }
 
     public UUID getId() {

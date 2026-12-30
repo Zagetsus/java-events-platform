@@ -156,12 +156,14 @@ entities. Foreign keys to business tables will not be introduced.
 
 ### Implementation Scope
 
-The initial implementation establishes the integration event envelope,
-outbox persistence and atomic transaction guarantees.
+The event, registration and waitlist workflows persist
+[seven integration contracts](../../messaging/event-contracts.md).
+The infrastructure adapter associates each type with its own version
+and serializes immutable payload records with explicit JSON property
+names. A dedicated mapper isolates these payloads from HTTP configuration.
+Task 4.2C preserves all version 1 shapes and the existing envelope.
 
-Integration with existing business workflows, reliable publication,
-consumer idempotency and failure recovery will be implemented
-incrementally.
+Kafka publication, consumer idempotency and recovery remain planned.
 
 ## Considered Alternatives
 

@@ -116,7 +116,9 @@ class WithdrawWaitlistServiceTest {
     }
 
     private void mockEvent() {
-        when(participationRepository.lockById(eventId)).thenReturn(Optional.of(new WaitlistEvent(eventId, 10, true)));
+        when(participationRepository.lockById(eventId))
+                .thenReturn(Optional.of(
+                        new WaitlistEvent(eventId, 10, true, clock.instant().plusSeconds(1))));
     }
 
     private void mockEntry() {

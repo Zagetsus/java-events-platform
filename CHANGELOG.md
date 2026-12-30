@@ -32,6 +32,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Outbox failure tests for registration, automatic promotion and event cancellation.
 - Scoped outbox cleanup in integration test fixtures.
 
+### Changed
+
+- Registration and waitlist enrollment reject requests at or after the start time with HTTP 409 and `EVENT_ALREADY_STARTED`.
+- Coordinated writes require an active transaction. Outer callers must explicitly select writable `READ_COMMITTED`.
+- Event creation truncates start times to microseconds before validation and outbox serialization.
+- Event titles allow up to 255 Unicode code points after trimming. [V5 migration guidance](docs/architecture/ADR/0002-adopt-postgresql-and-jdbc-persistence.md#title-length-and-migration-v5) covers existing oversized titles.
+- All seven version 1 messages use immutable payloads with explicit JSON names and per-type versions.
+
 ## [0.1.0] - 2026-12-30
 
 Initial development release, consolidating the platform foundation,

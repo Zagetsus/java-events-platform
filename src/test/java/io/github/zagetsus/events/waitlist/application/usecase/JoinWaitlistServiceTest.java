@@ -3,9 +3,13 @@ package io.github.zagetsus.events.waitlist.application.usecase;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.zagetsus.events.waitlist.application.exception.WaitlistRejectedException;
@@ -24,6 +28,8 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
 class JoinWaitlistServiceTest {
@@ -32,9 +38,10 @@ class JoinWaitlistServiceTest {
 
     private final WaitlistRepository waitlistRepository = mock(WaitlistRepository.class);
 
-    private final Instant now = Instant.parse("2026-12-29T12:00:00Z");
+    private final Instant startsAt = Instant.parse("2026-12-29T12:00:00Z");
+    private final Instant now = startsAt.minusNanos(1);
 
-    private final Clock clock = Clock.fixed(now, ZoneOffset.UTC);
+    private final Clock clock = spy(Clock.fixed(now, ZoneOffset.UTC));
 
     private final WaitlistLifecycleEvents lifecycleEvents = mock(WaitlistLifecycleEvents.class);
 
@@ -45,7 +52,7 @@ class JoinWaitlistServiceTest {
     private final UUID participantId = UUID.randomUUID();
 
     @Test
-    void shouldJoinWaitlistWhenEventIsFull() {
+    void shouldJoinWaitlistOneNanosecondBeforeStartWhenEventIsFull() {
         mockOpenEvent();
 
         when(participationRepository.countConfirmedRegistrations(eventId)).thenReturn(10L);
@@ -54,7 +61,10 @@ class JoinWaitlistServiceTest {
 
         var captor = ArgumentCaptor.forClass(WaitlistEntry.class);
 
-        verify(waitlistRepository).save(captor.capture());
+        var order = inOrder(participationRepository, clock, waitlistRepository);
+        order.verify(participationRepository).lockById(eventId);
+        order.verify(clock).instant();
+        order.verify(waitlistRepository).save(captor.capture());
 
         var entry = captor.getValue();
 
@@ -74,9 +84,20 @@ class JoinWaitlistServiceTest {
 
     @Test
     void shouldRejectWhenEventIsNotOpen() {
-        when(participationRepository.lockById(eventId)).thenReturn(Optional.of(new WaitlistEvent(eventId, 10, false)));
+        when(participationRepository.lockById(eventId))
+                .thenReturn(Optional.of(new WaitlistEvent(eventId, 10, false, startsAt)));
 
         assertRejected(Reason.EVENT_NOT_OPEN);
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {0, 1})
+    void shouldRejectEnrollmentAtAndAfterStart(long elapsedNanos) {
+        doReturn(startsAt.plusNanos(elapsedNanos)).when(clock).instant();
+        mockOpenEvent();
+
+        assertRejected(Reason.EVENT_ALREADY_STARTED);
+        verifyNoInteractions(waitlistRepository, lifecycleEvents);
     }
 
     @Test
@@ -122,7 +143,8 @@ class JoinWaitlistServiceTest {
     }
 
     private void mockOpenEvent() {
-        when(participationRepository.lockById(eventId)).thenReturn(Optional.of(new WaitlistEvent(eventId, 10, true)));
+        when(participationRepository.lockById(eventId))
+                .thenReturn(Optional.of(new WaitlistEvent(eventId, 10, true, startsAt)));
     }
 
     private void assertRejected(Reason reason) {

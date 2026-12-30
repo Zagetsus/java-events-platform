@@ -17,7 +17,8 @@ sequenceDiagram
     API->>UC: Execute registration
     UC->>DB: BEGIN
     UC->>DB: Lock event FOR UPDATE
-    DB-->>UC: Event state and capacity
+    DB-->>UC: Event state, start time and capacity
+    UC->>UC: Check OPEN and current time before start
     UC->>DB: Check confirmed registration
     UC->>DB: Count confirmed registrations
 
@@ -59,6 +60,8 @@ sequenceDiagram
     API->>UC: Execute enrollment
     UC->>DB: BEGIN
     UC->>DB: Lock event FOR UPDATE
+    DB-->>UC: Event state, start time and capacity
+    UC->>UC: Check OPEN and current time before start
     UC->>DB: Check confirmed registration
     UC->>DB: Check existing WAITING entry
     UC->>DB: Count confirmed registrations
@@ -76,7 +79,7 @@ sequenceDiagram
     end
 ```
 
-Enrollment requires an open event, exhausted capacity and no
+Enrollment requires a full, open event that has yet to start and no
 conflicting active participation.
 
 ## Waitlist Withdrawal

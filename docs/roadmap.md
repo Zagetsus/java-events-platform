@@ -63,6 +63,7 @@
 - [x] 4.1 — Configure [Kafka infrastructure](operations/messaging.md) and verify broker connectivity
 - [x] 4.2A — Implement transactional outbox persistence in PostgreSQL
 - [x] 4.2B — Record [versioned integration events](messaging/event-contracts.md) and verify workflow rollback
+- [x] 4.2C — Harden participation eligibility, transaction boundaries and integration event contracts
 - [ ] Publish committed outbox messages to Kafka
 - [ ] Add asynchronous notifications
 - [ ] Introduce Redis where caching or coordination is justified

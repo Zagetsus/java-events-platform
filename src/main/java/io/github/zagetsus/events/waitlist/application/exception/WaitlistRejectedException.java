@@ -5,6 +5,7 @@ public class WaitlistRejectedException extends RuntimeException {
     public enum Reason {
         EVENT_NOT_FOUND,
         EVENT_NOT_OPEN,
+        EVENT_ALREADY_STARTED,
         CAPACITY_AVAILABLE,
         DUPLICATE_REGISTRATION,
         DUPLICATE_WAITLIST_ENTRY,

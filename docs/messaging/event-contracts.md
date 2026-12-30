@@ -31,6 +31,11 @@ Field order has no significance. Incompatible changes require a new version
 of the affected event type. Consumers should tolerate additional optional
 fields and distinguish versions explicitly.
 
+The outbox adapter assigns versions per event type. Its immutable
+payload records use explicit JSON names and a dedicated mapper. The
+workflow tests verify all seven payloads even when the HTTP mapper
+uses snake case.
+
 ## Version 1
 
 Each successful operation records one message of the indicated type.
@@ -41,11 +46,15 @@ leave no new messages.
 ### `event.created`
 
 Creating an open event records its organizer, title, start time and capacity.
+For new events, `startsAt` matches the persisted instant. Sub-microsecond
+digits are discarded before validation. A supplied fraction of
+`.123456789Z` becomes `.123456Z`. Existing version 1 rows retain their
+original titles and timestamp strings.
 
 | Field | JSON type | Meaning |
 |-------|-----------|---------|
 | `organizerId` | String (UUID) | Event organizer |
-| `title` | String | Title after domain validation and trimming |
+| `title` | String | Trimmed, non-blank title of up to 255 Unicode code points for new events |
 | `startsAt` | String (ISO 8601 UTC) | Scheduled start time |
 | `capacity` | Integer | Maximum number of confirmed registrations |
 
@@ -63,7 +72,7 @@ Consumers tracking participation must apply this transition by `event_id`.
 
 ### `registration.confirmed`
 
-Direct registration records a newly confirmed registration. Consumers
+Direct registration before the event starts records a newly confirmed registration. Consumers
 tracking all confirmations must also handle `waitlist.promoted`.
 
 | Field | JSON type | Meaning |
@@ -84,7 +93,7 @@ message for the operation.
 
 ### `waitlist.joined`
 
-Explicit enrollment records a new waiting entry. A rejected registration
+Explicit enrollment before the event starts records a new waiting entry. A rejected registration
 does not automatically enroll a participant. Rejoining creates a new entry.
 
 | Field | JSON type | Meaning |

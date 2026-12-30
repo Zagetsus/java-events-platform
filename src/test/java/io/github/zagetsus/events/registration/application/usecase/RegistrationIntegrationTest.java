@@ -3,8 +3,8 @@ package io.github.zagetsus.events.registration.application.usecase;
 import static org.junit.jupiter.api.Assertions.*;
 
 import io.github.zagetsus.events.PostgresTestConfiguration;
-import io.github.zagetsus.events.event.application.port.out.EventRepository;
-import io.github.zagetsus.events.event.domain.model.Event;
+import io.github.zagetsus.events.event.application.port.in.CreateEventCommand;
+import io.github.zagetsus.events.event.application.port.in.CreateEventUseCase;
 import io.github.zagetsus.events.registration.application.exception.RegistrationRejectedException;
 import io.github.zagetsus.events.registration.application.exception.RegistrationRejectedException.Reason;
 import io.github.zagetsus.events.registration.application.port.in.CancelRegistrationCommand;
@@ -51,7 +51,7 @@ class RegistrationIntegrationTest {
     private RegistrationRepository registrationRepository;
 
     @Autowired
-    private EventRepository eventRepository;
+    private CreateEventUseCase createEventUseCase;
 
     @Autowired
     private MeterRegistry meterRegistry;
@@ -257,18 +257,10 @@ class RegistrationIntegrationTest {
     private UUID persistEvent(int capacity) {
         var now = Instant.now();
 
-        var event = Event.create(
-                UUID.randomUUID(),
-                UUID.randomUUID(),
-                "Concurrency Test Event",
-                now.plus(1, ChronoUnit.DAYS),
-                capacity,
-                now);
-
-        eventRepository.save(event);
-        eventIds.add(event.getId());
-
-        return event.getId();
+        var eventId = createEventUseCase.execute(new CreateEventCommand(
+                UUID.randomUUID(), "Concurrency Test Event", now.plus(1, ChronoUnit.DAYS), capacity));
+        eventIds.add(eventId);
+        return eventId;
     }
 
     private <T> List<Optional<Reason>> executeConcurrently(List<T> commands, Consumer<T> operation)

@@ -51,6 +51,11 @@ public class RegisterParticipantService implements RegisterParticipantUseCase {
             throw new RegistrationRejectedException(Reason.EVENT_NOT_OPEN, "Event is not open for registrations");
         }
 
+        var now = clock.instant();
+        if (!now.isBefore(event.startsAt())) {
+            throw new RegistrationRejectedException(Reason.EVENT_ALREADY_STARTED, "Event has already started");
+        }
+
         if (registrationRepository.existsConfirmedRegistration(event.id(), command.participantId())) {
 
             throw new RegistrationRejectedException(
@@ -68,8 +73,7 @@ public class RegisterParticipantService implements RegisterParticipantUseCase {
                     Reason.WAITLIST_PRIORITY, "Available capacity is reserved for waiting participants");
         }
 
-        var registration =
-                Registration.confirm(UUID.randomUUID(), event.id(), command.participantId(), clock.instant());
+        var registration = Registration.confirm(UUID.randomUUID(), event.id(), command.participantId(), now);
 
         registrationRepository.save(registration);
 

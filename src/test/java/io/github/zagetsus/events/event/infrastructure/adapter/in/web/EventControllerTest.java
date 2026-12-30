@@ -12,6 +12,8 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -20,12 +22,13 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(PostgresTestConfiguration.class)
-@Transactional
+@Transactional(isolation = Isolation.READ_COMMITTED)
 class EventControllerTest {
 
     private static final String BASE_URL = "/api/v1/events";
@@ -67,6 +70,31 @@ class EventControllerTest {
                 .single();
 
         assertEquals(TITLE, persistedTitle);
+    }
+
+    @Test
+    void shouldAccept255UnicodeCodePointsAfterTrimming() throws Exception {
+        var title = "🐺".repeat(255);
+        var body = requestBody(clock.instant().plus(1, ChronoUnit.DAYS), 1, "  " + title + "  ");
+
+        var response = mockMvc.perform(
+                        post(BASE_URL).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse();
+
+        mockMvc.perform(get(response.getHeader(HttpHeaders.LOCATION)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value(title));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {" ", "a", "🐺"})
+    void shouldRejectBlankOrOversizedTitles(String character) throws Exception {
+        var body = requestBody(clock.instant().plus(1, ChronoUnit.DAYS), 1, character.repeat(256));
+        mockMvc.perform(post(BASE_URL).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
     }
 
     @Test
@@ -206,6 +234,10 @@ class EventControllerTest {
     }
 
     private String requestBody(Instant startsAt, int capacity) {
+        return requestBody(startsAt, capacity, TITLE);
+    }
+
+    private String requestBody(Instant startsAt, int capacity, String title) {
         return """
                 {
                     "organizerId": "%s",
@@ -213,6 +245,6 @@ class EventControllerTest {
                     "startsAt": "%s",
                     "capacity": %d
                 }
-                """.formatted(UUID.randomUUID(), TITLE, startsAt, capacity);
+                """.formatted(UUID.randomUUID(), title, startsAt, capacity);
     }
 }

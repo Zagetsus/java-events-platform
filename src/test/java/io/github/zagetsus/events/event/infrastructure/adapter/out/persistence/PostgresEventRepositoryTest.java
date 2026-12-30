@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,6 +67,26 @@ class PostgresEventRepositoryTest {
                 () -> assertEquals(event.getStartsAt(), persisted.startsAt()),
                 () -> assertEquals(event.getCapacity(), persisted.capacity()),
                 () -> assertEquals(event.getStatus().name(), persisted.status()));
+    }
+
+    @Test
+    void shouldEnforceUnicodeTitleLengthForDirectDatabaseWrites() {
+        var event = createEvent();
+        eventRepository.save(event);
+        var update = "UPDATE events SET title = ? WHERE id = ?";
+        var title = "🐺".repeat(255);
+
+        assertEquals(1, jdbcClient.sql(update).param(title).param(event.getId()).update());
+        assertEquals(
+                title,
+                eventQueryRepository.findById(event.getId()).orElseThrow().title());
+        assertThrows(
+                DataIntegrityViolationException.class,
+                () -> jdbcClient
+                        .sql(update)
+                        .param(title + "a")
+                        .param(event.getId())
+                        .update());
     }
 
     @Test

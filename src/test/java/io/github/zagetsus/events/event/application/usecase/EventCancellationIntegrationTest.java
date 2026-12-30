@@ -10,8 +10,8 @@ import static org.mockito.Mockito.doThrow;
 import io.github.zagetsus.events.PostgresTestConfiguration;
 import io.github.zagetsus.events.event.application.port.in.CancelEventCommand;
 import io.github.zagetsus.events.event.application.port.in.CancelEventUseCase;
-import io.github.zagetsus.events.event.application.port.out.EventRepository;
-import io.github.zagetsus.events.event.domain.model.Event;
+import io.github.zagetsus.events.event.application.port.in.CreateEventCommand;
+import io.github.zagetsus.events.event.application.port.in.CreateEventUseCase;
 import io.github.zagetsus.events.registration.application.exception.RegistrationRejectedException;
 import io.github.zagetsus.events.registration.application.port.in.RegisterParticipantCommand;
 import io.github.zagetsus.events.registration.application.port.in.RegisterParticipantUseCase;
@@ -46,7 +46,7 @@ import org.springframework.test.util.AopTestUtils;
 class EventCancellationIntegrationTest {
 
     @Autowired
-    private EventRepository eventRepository;
+    private CreateEventUseCase createEventUseCase;
 
     @Autowired
     private RegistrationRepository registrationRepository;
@@ -75,14 +75,14 @@ class EventCancellationIntegrationTest {
     @MockitoSpyBean
     private WaitlistInvalidationRepository waitlistInvalidationRepository;
 
-    private final UUID eventId = UUID.randomUUID();
+    private UUID eventId;
 
     @BeforeEach
     void setUp() {
         var now = clock.instant();
 
-        eventRepository.save(Event.create(
-                eventId, UUID.randomUUID(), "Event cancellation test", now.plus(Duration.ofDays(1)), 1, now));
+        eventId = createEventUseCase.execute(
+                new CreateEventCommand(UUID.randomUUID(), "Event cancellation test", now.plus(Duration.ofDays(1)), 1));
     }
 
     @AfterEach

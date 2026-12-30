@@ -36,6 +36,8 @@ import java.util.concurrent.Executors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -43,10 +45,15 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.AopTestUtils;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
-@SpringBootTest
+// HTTP naming conventions must not change the version 1 payloads.
+@SpringBootTest(properties = "spring.jackson.property-naming-strategy=SNAKE_CASE")
 @Import(PostgresTestConfiguration.class)
 class OutboxWorkflowIntegrationTest {
 
@@ -77,6 +84,9 @@ class OutboxWorkflowIntegrationTest {
     @Autowired
     private Clock clock;
 
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
     @MockitoSpyBean
     private OutboxRepository outboxRepository;
 
@@ -88,8 +98,11 @@ class OutboxWorkflowIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        startsAt = clock.instant().plus(1, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
-        eventId = createEvent.execute(new CreateEventCommand(organizerId, "Outbox workflow", startsAt, 1));
+        startsAt = clock.instant()
+                .plus(1, ChronoUnit.DAYS)
+                .truncatedTo(ChronoUnit.SECONDS)
+                .plusNanos(123456789);
+        eventId = createEvent.execute(new CreateEventCommand(organizerId, "  Outbox \"workflow\" 🐺  ", startsAt, 1));
     }
 
     @AfterEach
@@ -113,15 +126,64 @@ class OutboxWorkflowIntegrationTest {
     }
 
     @Test
+    void shouldPersistTheSameMicrosecondStartInEventAndPayload() {
+        var persisted = jdbcClient
+                .sql("SELECT starts_at FROM events WHERE id = ?")
+                .param(eventId)
+                .query(OffsetDateTime.class)
+                .single()
+                .toInstant();
+        var created = assertMessages("event.created").getFirst();
+
+        assertEquals(startsAt.minusNanos(789), persisted);
+        assertEquals(persisted.toString(), created.payload().get("startsAt"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"DEFAULT,false", "REPEATABLE_READ,false", "SERIALIZABLE,false", "READ_COMMITTED,true"})
+    void shouldRejectIncompatibleOuterTransaction(Isolation isolation, boolean readOnly) {
+        var before = messages();
+        var outer = new TransactionTemplate(transactionManager);
+        outer.setIsolationLevel(isolation.value());
+        outer.setReadOnly(readOnly);
+
+        outer.executeWithoutResult(_ -> assertThrows(IllegalTransactionStateException.class, this::register));
+
+        assertEquals(0, registrationCount());
+        assertEquals(before, messages());
+    }
+
+    @Test
+    void shouldJoinWritableReadCommittedTransactionForBusinessAndOutboxWrites() {
+        var outer = new TransactionTemplate(transactionManager);
+        outer.setIsolationLevel(Isolation.READ_COMMITTED.value());
+        var before = messages();
+
+        outer.executeWithoutResult(status -> {
+            var registrationId = register();
+            assertEquals(registrationId, confirmedRegistration(participantId));
+            assertMessages("event.created", "registration.confirmed");
+            status.setRollbackOnly();
+        });
+
+        assertEquals(0, registrationCount());
+        assertEquals(before, messages());
+
+        var committed = outer.execute(_ -> register());
+        assertEquals(committed, confirmedRegistration(participantId));
+        assertMessages("event.created", "registration.confirmed");
+    }
+
+    @Test
     void shouldRecordCreationAndDirectRegistrationLifecycle() {
         var created = assertMessages("event.created").getFirst();
         var eventPayload = Map.of(
                 "organizerId",
                 organizerId.toString(),
                 "title",
-                "Outbox workflow",
+                "Outbox \"workflow\" 🐺",
                 "startsAt",
-                startsAt.toString(),
+                startsAt.truncatedTo(ChronoUnit.MICROS).toString(),
                 "capacity",
                 1);
         assertEquals(eventPayload, created.payload());
@@ -195,6 +257,25 @@ class OutboxWorkflowIntegrationTest {
         var cancelled = assertMessages("event.created", "registration.confirmed", "waitlist.joined", "event.cancelled")
                 .getLast();
         assertEquals(Map.of("organizerId", organizerId.toString()), cancelled.payload());
+    }
+
+    @Test
+    void shouldRejectBothEnrollmentPathsAfterStartWithoutRecordingMessages() {
+        register();
+        var before = messages();
+        jdbcClient
+                .sql("UPDATE events SET starts_at = CURRENT_TIMESTAMP - INTERVAL '1 day' WHERE id = ?")
+                .param(eventId)
+                .update();
+
+        var registration = assertThrows(
+                RegistrationRejectedException.class,
+                () -> registerParticipant.execute(new RegisterParticipantCommand(eventId, waitingParticipantId)));
+        var enrollment = assertThrows(WaitlistRejectedException.class, this::join);
+
+        assertEquals(RegistrationRejectedException.Reason.EVENT_ALREADY_STARTED, registration.getReason());
+        assertEquals(WaitlistRejectedException.Reason.EVENT_ALREADY_STARTED, enrollment.getReason());
+        assertEquals(before, messages());
     }
 
     @Test

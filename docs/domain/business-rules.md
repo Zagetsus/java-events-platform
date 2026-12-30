@@ -11,7 +11,7 @@ renumbered or reused.
 ## Implementation Status
 
 The rules described in this document reflect the domain behavior
-established through Phase 3, except those explicitly marked as planned.
+established through task 4.2C, except those explicitly marked as planned.
 
 ## Event Management
 
@@ -19,10 +19,10 @@ established through Phase 3, except those explicitly marked as planned.
 |----|---------------|
 | BR-001 | Only the event organizer can manage their event. **Planned:** authorization is not yet enforced. |
 | BR-002 | An event must have a positive maximum capacity. |
-| BR-003 | An event must have a start date in the future when created. |
-| BR-004 | Only open events can accept new registrations. |
+| BR-003 | At creation, the start time must be strictly in the future after truncation to microseconds. |
+| BR-004 | Only open events can accept new registrations, strictly before the event starts. |
 | BR-005 | Cancelled events cannot be reopened. |
-| BR-016 | An event must have a non-blank title. |
+| BR-016 | An event title must be non-blank and contain at most 255 Unicode code points after trimming. |
 | BR-017 | Newly created events are initially open for registrations. |
 
 ## Registration
@@ -39,7 +39,7 @@ established through Phase 3, except those explicitly marked as planned.
 
 | ID | Business Rule |
 |----|---------------|
-| BR-010 | Participants may explicitly join the waitlist of an open event when its capacity has been reached. Rejected registration requests do not automatically create waitlist entries. |
+| BR-010 | Participants may explicitly join the waitlist of a full, open event strictly before it starts. Rejected registration requests do not automatically create waitlist entries. |
 | BR-011 | Waitlist entries follow deterministic first-in, first-out (FIFO) ordering based on a database-generated queue sequence. |
 | BR-012 | When a registration cancellation releases a spot in an open event before its start, the oldest eligible waiting participant is automatically promoted within the same transaction. |
 | BR-013 | Participants may withdraw only while their waitlist entry is in the WAITING state. |
@@ -79,6 +79,15 @@ concurrent requests or the order in which they are received.
 
 All implemented operations affecting event capacity or active
 participation must follow the same event-level locking protocol.
+
+### Enrollment Cutoff
+
+Registration and waitlist enrollment read the application clock after
+locking the event. For an open event, `now >= startsAt` rejects either
+request with HTTP 409 and reason `EVENT_ALREADY_STARTED`. A request that
+waits for the lock until the start time is ineligible. Rejections create
+no participation records or integration events. This cutoff does not
+change the event status or the rules for withdrawing a waiting entry.
 
 ### Registration Cancellation and Promotion
 
@@ -120,6 +129,8 @@ Only WAITING entries participate in promotion selection.
 
 | Invariant | Enforcement |
 |-----------|-------------|
+| Title length | Trimmed Unicode code point count in HTTP and domain validation, PostgreSQL character count in storage |
+| Future start | Microsecond precision at creation, post-lock clock check for enrollment |
 | Positive event capacity | Domain validation and database constraints |
 | Unique confirmed registration | Application validation and partial unique index |
 | Unique waiting entry | Application validation and partial unique index |

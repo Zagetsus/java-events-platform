@@ -47,7 +47,7 @@ public class WaitlistController {
     @PostMapping
     @Operation(summary = "Join an event waitlist", description = """
             Adds a participant to the waitlist of an open event
-            when its capacity has been reached.
+            when its capacity has been reached and before it starts.
 
             Entries are ordered according to FIFO rules.
             Participants with an active registration or waitlist
@@ -94,6 +94,14 @@ public class WaitlistController {
                                         "status": 409,
                                         "detail": "Event is not open",
                                         "reason": "EVENT_NOT_OPEN"
+                                    }
+                                    """),
+                                    @ExampleObject(name = "Event already started", value = """
+                                    {
+                                        "title": "Waitlist rejected",
+                                        "status": 409,
+                                        "detail": "Event has already started",
+                                        "reason": "EVENT_ALREADY_STARTED"
                                     }
                                     """),
                                     @ExampleObject(name = "Capacity available", value = """
@@ -187,6 +195,7 @@ public class WaitlistController {
         var status = switch (exception.getReason()) {
             case EVENT_NOT_FOUND, WAITLIST_ENTRY_NOT_FOUND -> HttpStatus.NOT_FOUND;
             case EVENT_NOT_OPEN,
+                    EVENT_ALREADY_STARTED,
                     CAPACITY_AVAILABLE,
                     DUPLICATE_REGISTRATION,
                     DUPLICATE_WAITLIST_ENTRY,

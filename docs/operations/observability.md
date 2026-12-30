@@ -59,7 +59,7 @@ Metric: `events.registration.operation.duration`
 |-----------|--------|
 | `operation` | `register`, `cancel` |
 | `outcome` | `success`, `rejected`, `error` |
-| `reason` | `none`, `event_not_found`, `event_not_open`, `duplicate_registration`, `capacity_reached`, `registration_not_found`, `cancellation_not_allowed`, `waitlist_priority`, `invalid_registration`, `internal_error` |
+| `reason` | `none`, `event_not_found`, `event_not_open`, `event_already_started`, `duplicate_registration`, `capacity_reached`, `registration_not_found`, `cancellation_not_allowed`, `waitlist_priority`, `invalid_registration`, `internal_error` |
 
 ### Event Lock Acquisition
 
@@ -80,7 +80,7 @@ Metric: `events.waitlist.operation.duration`
 |-----------|--------|
 | `operation` | `join`, `withdraw` |
 | `outcome` | `success`, `rejected`, `error` |
-| `reason` | `none`, `event_not_found`, `event_not_open`, `capacity_available`, `duplicate_registration`, `duplicate_waitlist_entry`, `waitlist_entry_not_found`, `withdrawal_not_allowed`, `invalid_waitlist_entry`, `internal_error` |
+| `reason` | `none`, `event_not_found`, `event_not_open`, `event_already_started`, `capacity_available`, `duplicate_registration`, `duplicate_waitlist_entry`, `waitlist_entry_not_found`, `withdrawal_not_allowed`, `invalid_waitlist_entry`, `internal_error` |
 
 ### Waitlist Promotions
 

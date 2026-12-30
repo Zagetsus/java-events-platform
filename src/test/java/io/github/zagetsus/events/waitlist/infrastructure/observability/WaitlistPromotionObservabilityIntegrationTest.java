@@ -23,6 +23,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
@@ -102,6 +103,7 @@ class WaitlistPromotionObservabilityIntegrationTest {
         var initialCount = promotionCount();
 
         var transactionTemplate = new TransactionTemplate(transactionManager);
+        transactionTemplate.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
 
         transactionTemplate.executeWithoutResult(_ -> {
             cancelRegistrationUseCase.execute(new CancelRegistrationCommand(eventId, registrationId));
@@ -124,6 +126,7 @@ class WaitlistPromotionObservabilityIntegrationTest {
         var initialCount = promotionCount();
 
         var transactionTemplate = new TransactionTemplate(transactionManager);
+        transactionTemplate.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
 
         transactionTemplate.executeWithoutResult(status -> {
             cancelRegistrationUseCase.execute(new CancelRegistrationCommand(eventId, registrationId));

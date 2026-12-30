@@ -83,8 +83,12 @@ Joining the waitlist requires explicit participant intent.
 A registration request rejected due to insufficient capacity
 will not automatically create a waitlist entry.
 
-Waitlist eligibility must be validated against the current event
-state and available capacity.
+The waitlist participation port returns the locked event's start time,
+status and capacity. Enrollment requires an open, full event and a clock
+reading strictly before the start. The use case reads the clock after
+acquiring the lock and reuses that instant for enrollment and its outbox
+message. At or after the start, an open event rejects enrollment with
+`EVENT_ALREADY_STARTED`.
 
 A participant must not simultaneously hold a confirmed
 registration and an active waitlist entry for the same event.
