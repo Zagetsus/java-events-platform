@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Optional asynchronous Kafka notification processing for all seven version 1 contracts.
+- Flyway V7 inbox and notification tables with atomic message UUID deduplication.
+- Record-level offset commits, infrastructure retries and acknowledged dead-letter recovery.
+- Notification policy, PostgreSQL concurrency and Kafka redelivery tests.
+
 - Opt-in Kafka outbox relay with per-event ordering, bounded waits and at-least-once delivery.
 - Flyway V6 retry metadata and pending event sequence index.
 - Relay tests covering broker acknowledgment, retries, redelivery and concurrent workers.

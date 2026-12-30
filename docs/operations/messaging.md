@@ -38,7 +38,7 @@ OUTBOX_PUBLISHER_ENABLED=true make run
 ```
 
 Spring Kafka manages the integration topic through a `NewTopic` declaration
-when the relay is enabled. Allow the application to describe and create
+when either the relay or the notification consumer is enabled. Allow the application to describe and create
 the topic, or provision it with matching settings. Broker topic
 auto-creation stays disabled. If topic setup fails during an outage,
 verify the topic after recovery and restart the application if needed.
@@ -137,10 +137,95 @@ duplicates with the same message ID. Consumers must deduplicate by ID.
 Keep the partition count stable to preserve event key routing. There is
 no global ordering guarantee.
 
+## Notification Consumer
+
+Notification persistence is independent of the publisher. After `make up`,
+run both components locally with the following command.
+
+```bash
+OUTBOX_PUBLISHER_ENABLED=true NOTIFICATIONS_ENABLED=true make run
+```
+
+Use `NOTIFICATIONS_ENABLED=true make run` to consume from an existing
+broker without starting the relay. The consumer uses `outbox.publisher.topic`
+and the integration topic partition and replication settings. Spring Kafka
+also declares a distinct, single-partition dead-letter topic with the same
+replication factor. Grant read and group permissions on the input and
+write permissions on the dead-letter topic.
+
+| Property | Default | Purpose |
+|----------|---------|---------|
+| `notifications.enabled` | `false` | Activate Kafka consumption and dead-letter topic management |
+| `notifications.group-id` | `events-notifications-v1` | Stable consumer group |
+| `notifications.dead-letter-topic` | `events.notifications.dlt` | Invalid records |
+| `notifications.retry-delay` | `2s` | Fixed delay between retry attempts |
+| `notifications.dead-letter-timeout` | `10s` | Shared budget for sending and waiting for acknowledgment |
+
+A new group starts at the earliest retained offset. Existing groups resume
+from committed offsets. Changing the group may replay history. The inbox
+identity remains the message UUID across groups. Kafka auto-commit is
+disabled. Each successful listener return triggers a synchronous offset
+commit for that record.
+
+### Inspecting persisted notifications
+
+Use `make db` to compare claims with their optional notification records.
+
+```sql
+SELECT i.processed_at, i.message_id, i.event_id, i.event_type,
+       n.notification_type, n.recipient_id
+FROM notification_inbox i
+LEFT JOIN notifications n USING (message_id)
+ORDER BY i.processed_at DESC
+LIMIT 20;
+```
+
+The [notification policy](../messaging/event-contracts.md#notification-policy)
+intentionally leaves `event.created` without a notification. Rows represent
+durable intent only. No external delivery takes place.
+
+### Failure classification and replay
+
+- **Database and unexpected processing failures** roll back the local
+  transaction. The source record is retried indefinitely with fixed backoff.
+  Correct the cause promptly because retries can stall assigned partitions.
+- **Invalid records** include malformed JSON, mismatched keys, missing or
+  invalid required fields, unknown types and unsupported versions. The
+  listener sends the original key and value to the dead-letter topic with
+  UTF-8 headers `source-topic`, `source-partition`, `source-offset` and
+  `failure-reason`. Invalid records never claim the inbox.
+- **Dead-letter send failure or timeout** leaves the offset uncommitted.
+  The same retry policy applies. Time spent in `send` reduces the remaining
+  acknowledgment wait. The shared producer bounds metadata and buffer waits
+  with `max.block.ms` set to the shortest enabled publication timeout.
+  Each sender retains its own overall wait budget.
+- **Offset commit failure or crash** can replay committed work. The inbox
+  prevents duplicate notification rows while claims are retained. A
+  dead-letter send can succeed before a timeout or crash and produce
+  duplicate dead letters. Kafka delivery remains at least once.
+
+Inspect dead letters locally with the default topic name.
+
+```bash
+docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
+  --bootstrap-server kafka:29092 --topic events.notifications.dlt \
+  --from-beginning --property print.key=true --property print.headers=true
+```
+
+Review the reason and source coordinates. Correct the producer or deploy
+support for the version first. Replay a valid record to the input topic
+with the original message UUID and the matching business event key.
+Check the inbox query above. Replaying a previously claimed UUID cannot
+change its notification. Restrict access to dead letters because their
+payloads can contain participant identifiers. Retain inbox claims for
+the full replay horizon. V7 provides no automatic deletion.
+
 ## Integration Testing
 
 | Test | Scope |
 |------|-------|
+| `NotificationKafkaIntegrationTest` | Consumer mapping, duplicate delivery, rollback, offset and dead-letter recovery |
+| `NotificationInboxIntegrationTest` | PostgreSQL claim races and rollback without Kafka |
 | `KafkaInfrastructureIntegrationTest` | Produce and consume a test record using an isolated Kafka broker |
 | `OutboxPublisherIntegrationTest` | Kafka envelope, ordering, retries, interrupts and rollback after acknowledgment |
 | `PostgresOutboxRepositoryTest` | PostgreSQL persistence, transaction requirements and rollback |
@@ -162,10 +247,11 @@ but a running Docker engine is required.
 - No broker replication or high-availability guarantees.
 - Explicit topic creation is required.
 
-Asynchronous notification processing remains planned.
+Persisted notifications do not indicate external delivery.
 
 ## Related Documentation
 
+- [ADR-0008 — Transactional Inbox](../architecture/ADR/0008-adopt-transactional-inbox.md)
 - [ADR-0007 — Polling Outbox Relay](../architecture/ADR/0007-poll-transactional-outbox.md)
 - [Integration Event Contracts](../messaging/event-contracts.md)
 - [ADR-0006 — Adopt Transactional Outbox Pattern](../architecture/ADR/0006-adopt-transactional-outbox-pattern.md)

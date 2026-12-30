@@ -65,7 +65,7 @@
 - [x] 4.2B — Record [versioned integration events](messaging/event-contracts.md) and verify workflow rollback
 - [x] 4.2C — Harden participation eligibility, transaction boundaries and integration event contracts
 - [x] 4.3 — Publish committed outbox messages to Kafka with acknowledgment and retry
-- [ ] Add asynchronous notifications
+- [x] 4.4 — Persist asynchronous notifications with a [transactional inbox](architecture/ADR/0008-adopt-transactional-inbox.md)
 - [ ] Introduce Redis where caching or coordination is justified
 
 ## Phase 5 — Production Readiness

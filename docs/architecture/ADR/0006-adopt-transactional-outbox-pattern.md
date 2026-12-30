@@ -162,7 +162,7 @@ and serializes immutable payload records with explicit JSON property
 names. A dedicated mapper isolates these payloads from HTTP configuration.
 Task 4.2C preserves all version 1 shapes and the existing envelope.
 
-Task 4.3 adds opt-in Kafka publication. Consumer processing remains planned.
+Task 4.3 adds opt-in Kafka publication. Task 4.4 adds the [notification inbox](0008-adopt-transactional-inbox.md).
 
 ## Considered Alternatives
 

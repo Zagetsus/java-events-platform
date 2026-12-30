@@ -53,7 +53,9 @@ Phase 4 — Distributed Workflows is in progress. Kafka infrastructure
 and transactional outbox recording are implemented. Business operations
 commit independently of broker availability. An
 [optional polling relay](docs/operations/messaging.md) publishes committed
-messages to Kafka.
+messages to Kafka. An independently enabled consumer records notifications
+in PostgreSQL. These records represent notification intent only. The
+platform does not send email, SMS or push notifications.
 
 | Phase | Scope | Status |
 |-------|-------|--------|
@@ -96,6 +98,8 @@ See the [project roadmap](docs/roadmap.md) for detailed milestones.
 - Local Apache Kafka broker in KRaft mode
 - Seven versioned integration event contracts
 - Atomic PostgreSQL outbox writes for event, registration and waitlist workflows
+- Idempotent notification persistence with a transactional inbox
+- Acknowledged dead-letter publication for invalid integration records
 
 ### Observability
 
@@ -255,6 +259,7 @@ Testcontainers starts isolated instances independently of Docker Compose.
 - [ADR-0005 — Adopt Apache Kafka for Asynchronous Workflows](docs/architecture/ADR/0005-adopt-apache-kafka-for-asynchronous-workflows.md)
 - [ADR-0006 — Adopt Transactional Outbox Pattern](docs/architecture/ADR/0006-adopt-transactional-outbox-pattern.md)
 - [ADR-0007 — Polling Outbox Relay](docs/architecture/ADR/0007-poll-transactional-outbox.md)
+- [ADR-0008 — Transactional Inbox](docs/architecture/ADR/0008-adopt-transactional-inbox.md)
 
 ### Domain
 
@@ -280,7 +285,7 @@ Testcontainers starts isolated instances independently of Docker Compose.
 The platform is under active development and is not yet intended
 for production deployment.
 
-Organizer authorization, asynchronous notifications, distributed tracing,
+Organizer authorization, external notification delivery, distributed tracing,
 centralized monitoring and production deployment workflows are not yet
 fully implemented.
 

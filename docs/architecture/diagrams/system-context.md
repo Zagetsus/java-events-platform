@@ -27,6 +27,9 @@ flowchart LR
     PG -->|Committed outbox| RELAY[Optional polling relay]
     RELAY -->|Integration events| KAFKA[Apache Kafka]
     RELAY -->|Publication outcome| PG
+    KAFKA -->|Integration events| INBOX[Optional notification consumer]
+    INBOX -->|Atomic inbox and notification writes| PG
+    INBOX -->|Invalid records| DLT[Kafka dead-letter topic]
 
     classDef core fill:#32151B,stroke:#9E1B32,color:#F5F5F5
     classDef infra fill:#172637,stroke:#7DA6D9,color:#F5F5F5
@@ -45,14 +48,14 @@ flowchart LR
     APP["Java Events Platform"] --> PG[(PostgreSQL)]
 
     APP -->|Optional integration relay| KAFKA["Apache Kafka"]
-    KAFKA -.-> NOTIFICATIONS["Notification Workflows"]
+    KAFKA --> NOTIFICATIONS["Notification Persistence"]
     APP -.->|Where justified| REDIS[(Redis)]
 
     classDef current fill:#163628,stroke:#238636,color:#F5F5F5
     classDef planned fill:#32151B,stroke:#9E1B32,color:#F5F5F5
 
-    class APP,PG,KAFKA current
-    class NOTIFICATIONS,REDIS planned
+    class APP,PG,KAFKA,NOTIFICATIONS current
+    class REDIS planned
 ```
 
 Dashed connections represent planned capabilities rather than

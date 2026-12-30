@@ -5,7 +5,7 @@
 The platform records seven integration event types in the PostgreSQL
 transactional outbox. These contracts describe committed messages.
 The optional relay publishes them to `events.integration` by default.
-Consumer workflows remain planned.
+The optional notification consumer accepts all seven version 1 contracts.
 
 ## Kafka Record
 
@@ -148,6 +148,29 @@ registration. **No additional `registration.confirmed` is emitted.**
 | `waitlistEntryId` | String (UUID) | Promoted entry |
 | `registrationId` | String (UUID) | New confirmed registration for the promoted participant |
 | `participantId` | String (UUID) | Promoted participant |
+
+## Notification Policy
+
+Every valid message is claimed by its envelope `id`. Repeated delivery
+of that UUID has no additional database effect. The listener validates
+the key against `eventId`, the envelope fields, the version and each
+required payload field before claiming a message. Additional fields are
+ignored. Historical creation payloads remain readable.
+
+| Type | Persisted notification | Recipient field |
+|------|------------------------|-----------------|
+| `event.created` | Inbox only, intentionally ignored | None |
+| `event.cancelled` | `EVENT_CANCELLED` | `organizerId` |
+| `registration.confirmed` | `REGISTRATION_CONFIRMED` | `participantId` |
+| `registration.cancelled` | `REGISTRATION_CANCELLED` | `participantId` |
+| `waitlist.joined` | `WAITLIST_JOINED` | `participantId` |
+| `waitlist.withdrawn` | `WAITLIST_WITHDRAWN` | `participantId` |
+| `waitlist.promoted` | `WAITLIST_PROMOTED` | `participantId` |
+
+A promotion creates one promotion notification. Event cancellation
+reaches only the organizer. The consumer never queries current business
+state for other recipients. These rows record intent only. External
+email, SMS and push delivery are outside the workflow.
 
 ## Related Documentation
 
