@@ -1,35 +1,56 @@
-# ADR-0005 — Adopt Apache Kafka for Asynchronous Workflows
+<sub>THE WOLF · JAVA EVENTS PLATFORM</sub>
 
+# Adopt Apache Kafka for Asynchronous Workflows
+
+![ADR-0005](https://img.shields.io/badge/ADR--0005-9E1B32?style=flat-square)
 ![Status](https://img.shields.io/badge/Status-Accepted-238636?style=flat-square)
-![Category](https://img.shields.io/badge/Category-Messaging-4169E1?style=flat-square)
 
-| Metadata | Value |
-|----------|-------|
-| Date | 2026-12-30 |
-| Author | Luan Verdelho |
-| Category | Messaging & Distributed Workflows |
+<div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin: 24px 0;">
+  <div>
+    <span style="color: #D4475C; font-weight: bold; font-size: 12px; letter-spacing: 1.5px;">DATE</span>
+    <br>
+    2026-12-30
+  </div>
+  <div>
+    <span style="color: #D4475C; font-weight: bold; font-size: 12px; letter-spacing: 1.5px;">AUTHOR</span>
+    <br>
+    Luan Verdelho
+  </div>
+  <div>
+    <span style="color: #D4475C; font-weight: bold; font-size: 12px; letter-spacing: 1.5px;">CATEGORY</span>
+    <br>
+    Messaging & Distributed Workflows
+  </div>
+</div>
+
+---
 
 ## Context
 
-The Java Events Platform currently operates as a modular monolith,
-using PostgreSQL transactions to enforce business invariants and
-maintain consistency across events, registrations and waitlist entries.
+The Java Events Platform operates as a modular monolith,
+using PostgreSQL transactions to enforce business invariants
+and maintain consistency across events, registrations and
+waitlist entries.
 
-Future capabilities, including asynchronous notifications and event-driven
-integrations, require a reliable communication mechanism that does not
-couple secondary workflows to synchronous business operations.
+Future capabilities, including asynchronous notifications
+and event-driven integrations, require a communication mechanism
+that does not couple secondary workflows to synchronous
+business operations.
+
+The introduction of distributed infrastructure must preserve
+the existing architectural boundaries and transactional guarantees.
 
 ## Decision
 
-Adopt Apache Kafka as the event streaming infrastructure for
-asynchronous integration workflows.
+<div style="border-left: 4px solid #9E1B32; background: rgba(158,27,50,0.08); padding: 20px; border-radius: 0 6px 6px 0;">
+  <img src="https://img.shields.io/badge/ACCEPTED-238636?style=flat-square" alt="Accepted" />
+  <h3>Asynchronous Messaging with Apache Kafka</h3>
+  <p>Adopt <strong>Apache Kafka</strong> as the event streaming infrastructure for asynchronous integration workflows.</p>
+  <hr>
+  <p>Kafka will complement the existing modular monolith without replacing PostgreSQL as the authoritative source of business state or weakening its transactional consistency guarantees.</p>
+</div>
 
-Kafka will complement the existing modular monolith rather than
-replace its transactional architecture.
-
-PostgreSQL remains the authoritative source of business state.
-
-### Technology
+### Technology Selection
 
 | Component | Technology |
 |-----------|------------|
@@ -39,7 +60,16 @@ PostgreSQL remains the authoritative source of business state.
 | Local infrastructure | Docker Compose |
 | Integration testing | Testcontainers |
 
-## Architecture
+### Architectural Boundaries
+
+The platform will retain its modular monolith architecture.
+
+Kafka integration will be implemented through infrastructure
+adapters, preserving the dependency direction defined by
+Hexagonal Architecture.
+
+Domain models and application use cases must not depend directly
+on Kafka producers, consumers or broker-specific APIs.
 
 ```mermaid
 flowchart LR
@@ -53,63 +83,110 @@ flowchart LR
     class Notifications planned
 ```
 
-The application remains a modular monolith.
+The introduction of asynchronous infrastructure does not require
+the immediate decomposition of existing modules into microservices.
 
-Asynchronous messaging infrastructure does not require the
-immediate decomposition of existing modules into microservices.
+### Transactional Boundaries
 
-## Delivery Strategy
+PostgreSQL remains the authoritative source of business state.
 
-The following principles will guide subsequent implementations:
+Synchronous business invariants, including event capacity,
+registration uniqueness and deterministic waitlist promotion,
+must remain protected by existing database transaction boundaries.
 
-- PostgreSQL remains the source of truth.
-- Business transactions must not depend on direct broker availability.
-- Domain event publication will use a transactional outbox.
-- Consumers must support idempotent processing.
-- Message delivery must tolerate duplicates and retries.
-- Event contracts must support independent evolution.
-- Ordering guarantees are limited to individual Kafka partitions.
+The messaging infrastructure must not introduce dependencies
+on broker availability within these business transactions.
 
-Detailed publication and consumption strategies will be documented
-in subsequent architectural decisions.
+Integration event publication will follow the Transactional
+Outbox Pattern defined in ADR-0006.
 
-## Alternatives Considered
+### Delivery Principles
 
-| Alternative | Decision | Rationale |
-|-------------|----------|-----------|
-| Synchronous integrations | Rejected for asynchronous workflows | Introduces temporal coupling |
-| RabbitMQ | Not selected | Kafka better aligns with the event streaming objectives |
-| PostgreSQL notifications | Not selected | Insufficient as the primary durable event streaming infrastructure |
-| Apache Kafka | Accepted | Durable event streams, consumer groups and replay capabilities |
+Asynchronous workflows must account for:
+
+- Duplicate message delivery.
+- Idempotent consumer processing.
+- Broker unavailability.
+- Message publication failures.
+- Event contract evolution.
+- Partition-level ordering guarantees.
+- Eventual consistency across consumers.
+
+Detailed publication, consumption and recovery mechanisms
+will be introduced incrementally.
+
+### Development Infrastructure
+
+The local environment uses a single-node Apache Kafka broker
+with combined KRaft controller and broker roles.
+
+Application connectivity is configured through Spring Kafka.
+
+Kafka integration tests use isolated Testcontainers-managed broker
+instances to avoid dependency on the local Docker Compose broker.
+
+Topic creation is explicit, and automatic topic creation is disabled
+in the local development configuration.
+
+The single-node broker is not intended to represent a production-ready
+or highly available Kafka deployment.
+
+## Considered Alternatives
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;">
+  <div style="padding: 16px; background: rgba(128,128,128,0.06); border-top: 3px solid #52525B; border-radius: 6px;">
+    <img src="https://img.shields.io/badge/NOT_SELECTED-52525B?style=flat-square" alt="Not selected" />
+    <h3>Synchronous Integration</h3>
+    <p>Maintains direct communication between workflows, but introduces temporal coupling and increases dependency on the availability of secondary operations.</p>
+  </div>
+  <div style="padding: 16px; background: rgba(128,128,128,0.06); border-top: 3px solid #52525B; border-radius: 6px;">
+    <img src="https://img.shields.io/badge/NOT_SELECTED-52525B?style=flat-square" alt="Not selected" />
+    <h3>RabbitMQ</h3>
+    <p>Provides reliable asynchronous messaging and flexible routing capabilities, but Kafka better aligns with the platform's event streaming and replay objectives.</p>
+  </div>
+  <div style="padding: 16px; background: rgba(158,27,50,0.08); border-top: 3px solid #9E1B32; border-radius: 6px;">
+    <img src="https://img.shields.io/badge/SELECTED-238636?style=flat-square" alt="Selected" />
+    <h3>Apache Kafka</h3>
+    <p>Establishes durable event streams, independent consumer groups and replay capabilities while supporting the incremental evolution of distributed workflows.</p>
+  </div>
+</div>
+
+PostgreSQL notifications were also considered but were not selected
+as the platform's primary durable event streaming mechanism.
 
 ## Consequences
 
-| Benefits | Trade-offs |
-|----------|------------|
-| Asynchronous processing | Additional infrastructure |
-| Consumer independence | Operational complexity |
-| Event replay capabilities | Event retention management |
-| Horizontal consumer scaling | Partition ordering constraints |
-| Reduced temporal coupling | Duplicate message handling |
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 32px;">
+  <div>
+    <img src="https://img.shields.io/badge/BENEFITS-9E1B32?style=for-the-badge" alt="Benefits" />
+    <ul style="list-style: none; padding-left: 4px; font-size: 15px; line-height: 1.8;">
+      <li><span style="color: #D4475C;">◆</span> Asynchronous workflow execution.</li>
+      <li><span style="color: #D4475C;">◆</span> Independent consumer groups.</li>
+      <li><span style="color: #D4475C;">◆</span> Durable event streaming.</li>
+      <li><span style="color: #D4475C;">◆</span> Event replay capabilities.</li>
+      <li><span style="color: #D4475C;">◆</span> Horizontal consumer scalability.</li>
+      <li><span style="color: #D4475C;">◆</span> Reduced temporal coupling.</li>
+    </ul>
+  </div>
+  <div>
+    <img src="https://img.shields.io/badge/TRADE--OFFS-9E1B32?style=for-the-badge" alt="Trade-offs" />
+    <ul style="list-style: none; padding-left: 4px; font-size: 15px; line-height: 1.8;">
+      <li><span style="color: #D4475C;">◆</span> Additional infrastructure requirements.</li>
+      <li><span style="color: #D4475C;">◆</span> Increased operational complexity.</li>
+      <li><span style="color: #D4475C;">◆</span> Event retention management.</li>
+      <li><span style="color: #D4475C;">◆</span> Partition-level ordering constraints.</li>
+      <li><span style="color: #D4475C;">◆</span> Duplicate message handling.</li>
+      <li><span style="color: #D4475C;">◆</span> Additional monitoring and recovery mechanisms.</li>
+    </ul>
+  </div>
+</div>
 
-## Scope
-
-The initial implementation establishes local messaging infrastructure,
-application connectivity and integration testing support.
-
-Transactional outbox persistence, event publication, asynchronous
-notifications and failure recovery will be implemented incrementally.
-
-The single-node development broker is not a production-ready
-high-availability deployment.
-
-## References
+## Related Decisions
 
 - [ADR-0001 — Adopt Modular Monolith Architecture](0001-adopt-modular-monolith.md)
 - [ADR-0002 — Adopt PostgreSQL and JDBC Persistence](0002-adopt-postgresql-and-jdbc-persistence.md)
 - [ADR-0003 — Ensure Transactional Capacity Consistency](0003-ensure-transactional-capacity-consistency.md)
-- [Apache Kafka Documentation](https://kafka.apache.org/documentation/)
-- [Spring for Apache Kafka](https://docs.spring.io/spring-kafka/reference/)
+- [ADR-0006 — Adopt Transactional Outbox Pattern](0006-adopt-transactional-outbox-pattern.md)
 
 ---
 
