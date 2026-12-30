@@ -1,6 +1,7 @@
 package io.github.zagetsus.events.registration.application.usecase;
 
 import io.github.zagetsus.events.registration.application.port.out.RegistrationEvent;
+import io.github.zagetsus.events.registration.application.port.out.RegistrationLifecycleEvents;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationRepository;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationWaitlistRepository;
 import io.github.zagetsus.events.registration.domain.model.Registration;
@@ -11,12 +12,16 @@ public class WaitlistPromotionService {
 
     private final RegistrationRepository registrationRepository;
     private final RegistrationWaitlistRepository waitlistRepository;
+    private final RegistrationLifecycleEvents lifecycleEvents;
 
     public WaitlistPromotionService(
-            RegistrationRepository registrationRepository, RegistrationWaitlistRepository waitlistRepository) {
+            RegistrationRepository registrationRepository,
+            RegistrationWaitlistRepository waitlistRepository,
+            RegistrationLifecycleEvents lifecycleEvents) {
 
         this.registrationRepository = registrationRepository;
         this.waitlistRepository = waitlistRepository;
+        this.lifecycleEvents = lifecycleEvents;
     }
 
     public void promoteNext(RegistrationEvent event, Instant now) {
@@ -48,5 +53,7 @@ public class WaitlistPromotionService {
 
             throw new IllegalStateException("Failed to mark waitlist entry as promoted");
         }
+
+        lifecycleEvents.waitlistPromoted(registration, candidate.waitlistEntryId(), now);
     }
 }

@@ -14,11 +14,14 @@ import io.github.zagetsus.events.event.application.exception.EventCancellationRe
 import io.github.zagetsus.events.event.application.exception.EventCancellationRejectedException.Reason;
 import io.github.zagetsus.events.event.application.port.in.CancelEventCommand;
 import io.github.zagetsus.events.event.application.port.out.EventCancellationRepository;
+import io.github.zagetsus.events.event.application.port.out.EventLifecycleEvents;
 import io.github.zagetsus.events.event.application.port.out.EventParticipationInvalidator;
 import io.github.zagetsus.events.event.domain.exception.InvalidEventException;
 import io.github.zagetsus.events.event.domain.model.Event;
 import io.github.zagetsus.events.event.domain.model.EventStatus;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -31,12 +34,16 @@ class CancelEventServiceTest {
 
     private final EventParticipationInvalidator participationInvalidator = mock(EventParticipationInvalidator.class);
 
-    private final CancelEventService service = new CancelEventService(eventRepository, participationInvalidator);
+    private final EventLifecycleEvents lifecycleEvents = mock(EventLifecycleEvents.class);
 
     private final UUID eventId = UUID.randomUUID();
     private final UUID organizerId = UUID.randomUUID();
 
     private final Instant now = Instant.parse("2026-12-29T12:00:00Z");
+    private final Clock clock = Clock.fixed(now, ZoneOffset.UTC);
+
+    private final CancelEventService service =
+            new CancelEventService(eventRepository, participationInvalidator, clock, lifecycleEvents);
 
     @Test
     void shouldCancelEventAndInvalidateParticipation() {

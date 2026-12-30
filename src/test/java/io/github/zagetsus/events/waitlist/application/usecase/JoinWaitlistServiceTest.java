@@ -12,6 +12,7 @@ import io.github.zagetsus.events.waitlist.application.exception.WaitlistRejected
 import io.github.zagetsus.events.waitlist.application.exception.WaitlistRejectedException.Reason;
 import io.github.zagetsus.events.waitlist.application.port.in.JoinWaitlistCommand;
 import io.github.zagetsus.events.waitlist.application.port.out.WaitlistEvent;
+import io.github.zagetsus.events.waitlist.application.port.out.WaitlistLifecycleEvents;
 import io.github.zagetsus.events.waitlist.application.port.out.WaitlistParticipationRepository;
 import io.github.zagetsus.events.waitlist.application.port.out.WaitlistRepository;
 import io.github.zagetsus.events.waitlist.domain.exception.InvalidWaitlistEntryException;
@@ -35,8 +36,10 @@ class JoinWaitlistServiceTest {
 
     private final Clock clock = Clock.fixed(now, ZoneOffset.UTC);
 
+    private final WaitlistLifecycleEvents lifecycleEvents = mock(WaitlistLifecycleEvents.class);
+
     private final JoinWaitlistService service =
-            new JoinWaitlistService(participationRepository, waitlistRepository, clock);
+            new JoinWaitlistService(participationRepository, waitlistRepository, clock, lifecycleEvents);
 
     private final UUID eventId = UUID.randomUUID();
     private final UUID participantId = UUID.randomUUID();

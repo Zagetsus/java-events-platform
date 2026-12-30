@@ -3,6 +3,7 @@ package io.github.zagetsus.events.registration.infrastructure.config;
 import io.github.zagetsus.events.registration.application.port.in.CancelRegistrationUseCase;
 import io.github.zagetsus.events.registration.application.port.in.RegisterParticipantUseCase;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationEventRepository;
+import io.github.zagetsus.events.registration.application.port.out.RegistrationLifecycleEvents;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationRepository;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationWaitlistRepository;
 import io.github.zagetsus.events.registration.application.usecase.CancelRegistrationService;
@@ -27,10 +28,11 @@ public class RegistrationConfiguration {
             RegistrationWaitlistRepository waitlistRepository,
             Clock clock,
             PlatformTransactionManager transactionManager,
+            RegistrationLifecycleEvents lifecycleEvents,
             RegistrationObservability observability) {
 
-        var service =
-                new RegisterParticipantService(eventRepository, registrationRepository, clock, waitlistRepository);
+        var service = new RegisterParticipantService(
+                eventRepository, registrationRepository, clock, waitlistRepository, lifecycleEvents);
 
         var transactionTemplate = createTransactionTemplate(transactionManager);
 
@@ -45,11 +47,14 @@ public class RegistrationConfiguration {
             RegistrationWaitlistRepository waitlistRepository,
             Clock clock,
             PlatformTransactionManager transactionManager,
+            RegistrationLifecycleEvents lifecycleEvents,
             RegistrationObservability observability) {
 
-        var promotionService = new WaitlistPromotionService(registrationRepository, waitlistRepository);
+        var promotionService =
+                new WaitlistPromotionService(registrationRepository, waitlistRepository, lifecycleEvents);
 
-        var service = new CancelRegistrationService(eventRepository, registrationRepository, clock, promotionService);
+        var service = new CancelRegistrationService(
+                eventRepository, registrationRepository, clock, promotionService, lifecycleEvents);
 
         var transactionTemplate = createTransactionTemplate(transactionManager);
 
