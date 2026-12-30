@@ -84,7 +84,7 @@ sequenceDiagram
     end
 ```
 
-The outbox relay represents a subsequent implementation stage.
+The polling relay is specified in [ADR-0007](0007-poll-transactional-outbox.md).
 
 ### Event Envelope
 
@@ -138,8 +138,7 @@ The sequence does not represent transaction commit order.
 Related participation events may use the business event identifier
 as the Kafka partition key.
 
-Relay concurrency and ordering constraints will be addressed
-explicitly during publisher implementation.
+The relay serializes visible pending messages per business event.
 
 ### Persistence Strategy
 
@@ -163,7 +162,7 @@ and serializes immutable payload records with explicit JSON property
 names. A dedicated mapper isolates these payloads from HTTP configuration.
 Task 4.2C preserves all version 1 shapes and the existing envelope.
 
-Kafka publication, consumer idempotency and recovery remain planned.
+Task 4.3 adds opt-in Kafka publication. Consumer processing remains planned.
 
 ## Considered Alternatives
 

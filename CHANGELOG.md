@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Opt-in Kafka outbox relay with per-event ordering, bounded waits and at-least-once delivery.
+- Flyway V6 retry metadata and pending event sequence index.
+- Relay tests covering broker acknowledgment, retries, redelivery and concurrent workers.
+
 - Apache Kafka infrastructure using KRaft.
 - Spring Kafka integration and messaging configuration.
 - Kafka integration testing with Testcontainers.

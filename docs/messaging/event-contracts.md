@@ -4,7 +4,31 @@
 
 The platform records seven integration event types in the PostgreSQL
 transactional outbox. These contracts describe committed messages.
-Kafka publication and asynchronous consumers are planned.
+The optional relay publishes them to `events.integration` by default.
+Consumer workflows remain planned.
+
+## Kafka Record
+
+The UTF-8 string key is the business event UUID. The UTF-8 JSON value
+contains exactly six fields. The following example shows a cancellation.
+
+```json
+{
+  "id": "f6202452-1e89-46b1-b62c-fc7093cf3fb5",
+  "eventId": "c35c4663-2f00-4b1d-979a-9b62e410b69e",
+  "type": "event.cancelled",
+  "version": 1,
+  "occurredAt": "2026-12-30T12:00:00.123456Z",
+  "payload": {
+    "organizerId": "e65fada9-2049-494d-a0ec-7ff68938d50d"
+  }
+}
+```
+
+The relay maps the persisted occurrence time to ISO 8601 UTC and embeds
+the JSON object directly. Retries preserve the message ID and contents.
+Delivery is at least once. Deduplicate by `id` across retries, including
+late duplicates. A stable partition count preserves key routing.
 
 ## Envelope
 
@@ -22,9 +46,9 @@ of `event_type` and `event_version` identifies its payload contract.
 
 The database assigns `outbox_sequence` for deterministic selection.
 Sequence values may have gaps and do not establish global commit order.
-The database also supplies `created_at`. The `published_at` column remains
-null until a future relay records publication. These three columns are
-persistence metadata.
+The database also supplies `created_at`. The relay sets `published_at`
+after acknowledgment. Sequence, publication and retry metadata stay
+in PostgreSQL and are excluded from the wire contract.
 
 All payload fields below are required and non-null. UUIDs are JSON strings.
 Field order has no significance. Incompatible changes require a new version

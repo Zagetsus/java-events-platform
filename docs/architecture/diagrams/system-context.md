@@ -24,6 +24,9 @@ flowchart LR
     end
 
     JDBC --> PG[(PostgreSQL)]
+    PG -->|Committed outbox| RELAY[Optional polling relay]
+    RELAY -->|Integration events| KAFKA[Apache Kafka]
+    RELAY -->|Publication outcome| PG
 
     classDef core fill:#32151B,stroke:#9E1B32,color:#F5F5F5
     classDef infra fill:#172637,stroke:#7DA6D9,color:#F5F5F5
@@ -41,15 +44,15 @@ by the application.
 flowchart LR
     APP["Java Events Platform"] --> PG[(PostgreSQL)]
 
-    APP -.->|Domain events| KAFKA["Apache Kafka"]
+    APP -->|Optional integration relay| KAFKA["Apache Kafka"]
     KAFKA -.-> NOTIFICATIONS["Notification Workflows"]
     APP -.->|Where justified| REDIS[(Redis)]
 
     classDef current fill:#163628,stroke:#238636,color:#F5F5F5
     classDef planned fill:#32151B,stroke:#9E1B32,color:#F5F5F5
 
-    class APP,PG current
-    class KAFKA,NOTIFICATIONS,REDIS planned
+    class APP,PG,KAFKA current
+    class NOTIFICATIONS,REDIS planned
 ```
 
 Dashed connections represent planned capabilities rather than
