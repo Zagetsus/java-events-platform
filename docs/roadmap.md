@@ -67,6 +67,7 @@
 - [x] 4.3 — Publish committed outbox messages to Kafka with acknowledgment and retry
 - [x] 4.4 — Persist asynchronous notifications with a [transactional inbox](architecture/ADR/0008-adopt-transactional-inbox.md)
 - [x] 4.5 — Add optional Redis caching for event details
+- [x] 4.6 — Verify [distributed workflows](operations/messaging.md#distributed-workflow-testing) from HTTP through notification persistence
 
 ## Phase 5 — Production Readiness
 

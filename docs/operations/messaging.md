@@ -224,6 +224,7 @@ the full replay horizon. V7 provides no automatic deletion.
 
 | Test | Scope |
 |------|-------|
+| `DistributedWorkflowE2ETest` | HTTP, scheduled relay, Kafka delivery, committed offsets and persisted notifications |
 | `NotificationKafkaIntegrationTest` | Consumer mapping, duplicate delivery, rollback, offset and dead-letter recovery |
 | `NotificationInboxIntegrationTest` | PostgreSQL claim races and rollback without Kafka |
 | `KafkaInfrastructureIntegrationTest` | Produce and consume a test record using an isolated Kafka broker |
@@ -232,12 +233,32 @@ the full replay horizon. V7 provides no automatic deletion.
 | `OutboxWorkflowIntegrationTest` | Seven contracts, rejections, failed appends and concurrent duplicate cancellation |
 
 Testcontainers supplies isolated PostgreSQL and Kafka instances.
-The repository and workflow tests require only PostgreSQL. Publisher
-tests enable the relay with `scheduled=false` and call `publishOne()`
+`PostgresOutboxRepositoryTest` and `OutboxWorkflowIntegrationTest` require only PostgreSQL.
+`OutboxPublisherIntegrationTest` enables the relay with `scheduled=false` and calls `publishOne()`
 directly outside a transaction.
 
 The Docker Compose broker is not required by automated integration tests,
 but a running Docker engine is required.
+
+### Distributed Workflow Testing
+
+Run `make e2e` or `./gradlew test --tests '*DistributedWorkflowE2ETest'` with Docker running.
+The same tests run under `make test` and `make verify`.
+
+Spring Boot serves real HTTP requests on a random port. The scheduled relay and
+notification consumer use isolated Kafka topics and a dedicated consumer group.
+An independent reader compares Kafka records with PostgreSQL outbox sequence
+numbers. Assertions wait for the notification group to commit the final offset.
+
+| Scenario | Expected result |
+|----------|-----------------|
+| Participation lifecycle | A registers, B joins and is promoted when A cancels, C joins and withdraws, then the organizer cancels the event. Eight ordered messages reach the inbox. Seven produce notifications. Rejected registrations add no messages. |
+| Publication recovery | An injected failure at the publisher port leaves the registration committed and the message pending with retry metadata. Restoring the port allows scheduled retry with the same UUID. Kafka stays available throughout. |
+| Redelivery after acknowledgment | A PostgreSQL error before commit rolls back the publication marker after Kafka acknowledges the send. The relay sends the same UUID twice. The inbox permits one notification across both deliveries. |
+
+The rollback scenario deliberately produces a database error in the scheduler logs.
+The suite checks ordering for one event on a single partition. It does not exercise
+broker failover, cross-partition ordering or external notification delivery.
 
 ## Operational Limitations
 

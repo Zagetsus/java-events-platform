@@ -251,6 +251,7 @@ The Makefile provides a consistent interface for common development tasks.
 | `make format` | Format source code |
 | `make lint` | Run code quality checks |
 | `make test` | Execute automated tests |
+| `make e2e` | Run [distributed workflow tests](docs/operations/messaging.md#distributed-workflow-testing) |
 | `make check` | Run full Gradle verification |
 | `make verify` | Format and verify the project |
 | `make up` | Start local infrastructure |

@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help run format lint test check verify up down ps db
+.PHONY: help run format lint test e2e check verify up down ps db
 
 help:
 	@echo "THE WOLF - Java Events Platform"
@@ -9,6 +9,7 @@ help:
 	@echo "make format   Format source code"
 	@echo "make lint     Run code quality checks"
 	@echo "make test     Run tests"
+	@echo "make e2e      Run distributed workflow tests"
 	@echo "make check    Run full verification"
 	@echo "make verify   Format and verify"
 	@echo "make up       Start infrastructure"
@@ -27,6 +28,9 @@ lint:
 
 test:
 	./gradlew test
+
+e2e:
+	./gradlew test --tests '*DistributedWorkflowE2ETest'
 
 check:
 	./gradlew check

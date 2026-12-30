@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Distributed workflow tests for participation, scheduled publication recovery and inbox deduplication after redelivery.
+- `make e2e` to run the distributed workflow suite independently.
+
 - Optional Redis 7.4 event details cache with JSON, expiry and PostgreSQL fallback.
 - Transactional query bypass and post-commit cancellation eviction.
 
