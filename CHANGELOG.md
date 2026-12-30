@@ -17,6 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Apache Kafka infrastructure using KRaft.
+- Spring Kafka integration and messaging configuration.
+- Kafka integration testing with Testcontainers.
+- Messaging infrastructure documentation.
+
 ## [0.1.0] - 2026-12-30
 
 Initial development release, consolidating the platform foundation,
