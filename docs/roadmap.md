@@ -16,7 +16,7 @@
 
 <p align="center">
   <img alt="Progress" src="https://img.shields.io/badge/Progress-4%20of%205%20phases%20completed-238636?style=flat-square" />
-  <img alt="Next Phase" src="https://img.shields.io/badge/Next-Phase%205-4169E1?style=flat-square" />
+  <img alt="Current Phase" src="https://img.shields.io/badge/Current-Phase%205-4169E1?style=flat-square" />
 </p>
 
 <p align="center">
@@ -77,11 +77,12 @@
 - [x] Establish concurrency and overbooking prevention
 - [x] Establish automated code quality checks
 - [x] Enforce Conventional Commits and Git hooks
+- [x] 5.1 — Establish [quality gates and continuous integration](../README.md#quality-gates) with ArchUnit, JaCoCo and GitHub Actions
 - [ ] Implement authentication and organizer authorization
 - [ ] Introduce distributed tracing
 - [ ] Establish metrics collection and centralized logging
 - [ ] Configure monitoring dashboards and alerting
-- [ ] Implement CI/CD pipeline
+- [ ] Implement continuous delivery
 - [ ] Perform load and stress testing
 - [ ] Define service-level objectives (SLOs)
 
