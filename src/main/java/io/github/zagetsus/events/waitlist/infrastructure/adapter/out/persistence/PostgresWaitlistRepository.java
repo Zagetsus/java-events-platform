@@ -1,5 +1,6 @@
 package io.github.zagetsus.events.waitlist.infrastructure.adapter.out.persistence;
 
+import io.github.zagetsus.events.waitlist.application.port.out.WaitlistInvalidationRepository;
 import io.github.zagetsus.events.waitlist.application.port.out.WaitlistRepository;
 import io.github.zagetsus.events.waitlist.domain.model.WaitlistEntry;
 import io.github.zagetsus.events.waitlist.domain.model.WaitlistStatus;
@@ -11,9 +12,11 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
-public class PostgresWaitlistRepository implements WaitlistRepository {
+public class PostgresWaitlistRepository implements WaitlistRepository, WaitlistInvalidationRepository {
 
     private final JdbcClient jdbcClient;
 
@@ -124,6 +127,17 @@ public class PostgresWaitlistRepository implements WaitlistRepository {
                         .param("status", entry.status().name())
                         .update()
                 == 1;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void invalidateWaitingEntries(UUID eventId) {
+        jdbcClient.sql("""
+                    UPDATE waitlist_entries
+                    SET status = 'INVALIDATED'
+                    WHERE event_id = :eventId
+                      AND status = 'WAITING'
+                    """).param("eventId", eventId).update();
     }
 
     private static WaitlistEntry mapRow(ResultSet resultSet, int rowNum) throws SQLException {

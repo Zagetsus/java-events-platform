@@ -14,13 +14,14 @@ public final class Event {
     private final int capacity;
     private EventStatus status;
 
-    private Event(UUID id, UUID organizerId, String title, Instant startsAt, int capacity) {
+    private Event(UUID id, UUID organizerId, String title, Instant startsAt, int capacity, EventStatus status) {
+
         this.id = id;
         this.organizerId = organizerId;
         this.title = title;
         this.startsAt = startsAt;
         this.capacity = capacity;
-        this.status = EventStatus.OPEN;
+        this.status = status;
     }
 
     public static Event create(UUID id, UUID organizerId, String title, Instant startsAt, int capacity, Instant now) {
@@ -41,7 +42,7 @@ public final class Event {
             throw new InvalidEventException("Event must start in the future");
         }
 
-        return new Event(id, organizerId, title.trim(), startsAt, capacity);
+        return new Event(id, organizerId, title.trim(), startsAt, capacity, EventStatus.OPEN);
     }
 
     public UUID getId() {
@@ -66,5 +67,25 @@ public final class Event {
 
     public EventStatus getStatus() {
         return status;
+    }
+
+    public static Event rehydrate(
+            UUID id, UUID organizerId, String title, Instant startsAt, int capacity, EventStatus status) {
+
+        return new Event(
+                Objects.requireNonNull(id),
+                Objects.requireNonNull(organizerId),
+                Objects.requireNonNull(title),
+                Objects.requireNonNull(startsAt),
+                capacity,
+                Objects.requireNonNull(status));
+    }
+
+    public void cancel() {
+        if (status != EventStatus.OPEN) {
+            throw new InvalidEventException("Only open events can be cancelled");
+        }
+
+        this.status = EventStatus.CANCELLED;
     }
 }

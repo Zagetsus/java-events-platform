@@ -1,5 +1,6 @@
 package io.github.zagetsus.events.registration.infrastructure.adapter.out.persistence;
 
+import io.github.zagetsus.events.registration.application.port.out.RegistrationInvalidationRepository;
 import io.github.zagetsus.events.registration.application.port.out.RegistrationRepository;
 import io.github.zagetsus.events.registration.domain.model.Registration;
 import io.github.zagetsus.events.registration.domain.model.RegistrationStatus;
@@ -9,9 +10,11 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
-public class PostgresRegistrationRepository implements RegistrationRepository {
+public class PostgresRegistrationRepository implements RegistrationRepository, RegistrationInvalidationRepository {
 
     private final JdbcClient jdbcClient;
 
@@ -116,5 +119,16 @@ public class PostgresRegistrationRepository implements RegistrationRepository {
         if (updatedRows != 1) {
             throw new IllegalStateException("Registration status could not be updated");
         }
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void cancelConfirmedRegistrations(UUID eventId) {
+        jdbcClient.sql("""
+                    UPDATE registrations
+                    SET status = 'CANCELLED'
+                    WHERE event_id = :eventId
+                      AND status = 'CONFIRMED'
+                    """).param("eventId", eventId).update();
     }
 }
