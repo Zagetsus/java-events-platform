@@ -15,8 +15,8 @@
 </p>
 
 <p align="center">
-  <img alt="Progress" src="https://img.shields.io/badge/Progress-3%20of%205%20phases%20completed-238636?style=flat-square" />
-  <img alt="Current Phase" src="https://img.shields.io/badge/Current-Phase%204-4169E1?style=flat-square" />
+  <img alt="Progress" src="https://img.shields.io/badge/Progress-4%20of%205%20phases%20completed-238636?style=flat-square" />
+  <img alt="Next Phase" src="https://img.shields.io/badge/Next-Phase%205-4169E1?style=flat-square" />
 </p>
 
 <p align="center">
@@ -68,6 +68,7 @@
 - [x] 4.4 — Persist asynchronous notifications with a [transactional inbox](architecture/ADR/0008-adopt-transactional-inbox.md)
 - [x] 4.5 — Add optional Redis caching for event details
 - [x] 4.6 — Verify [distributed workflows](operations/messaging.md#distributed-workflow-testing) from HTTP through notification persistence
+- [x] 4.7 — Add [messaging observability](operations/observability.md#messaging-metrics) for the outbox, inbox and dead letters
 
 ## Phase 5 — Production Readiness
 

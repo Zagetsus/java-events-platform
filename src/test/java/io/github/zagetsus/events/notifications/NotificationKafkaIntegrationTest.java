@@ -11,6 +11,7 @@ import io.github.zagetsus.events.PostgresTestConfiguration;
 import io.github.zagetsus.events.messaging.application.model.IntegrationEvent;
 import io.github.zagetsus.events.messaging.infrastructure.adapter.out.kafka.KafkaIntegrationEventPublisher;
 import io.github.zagetsus.events.notifications.application.port.out.NotificationRepository;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -58,6 +59,9 @@ class NotificationKafkaIntegrationTest {
 
     @Autowired
     private KafkaAdmin kafkaAdmin;
+
+    @Autowired
+    private MeterRegistry registry;
 
     @Autowired
     private ConsumerFactory<String, String> consumers;
@@ -178,10 +182,15 @@ class NotificationKafkaIntegrationTest {
         });
         intercept.doCallRealMethod().when(kafka).send(ArgumentMatchers.<ProducerRecord<String, String>>any());
 
+        var published = registry.counter("events.notifications.deadletter.total", "outcome", "published");
+        var failed = registry.counter("events.notifications.deadletter.total", "outcome", "failed");
+        double successes = published.count();
+        double failures = failed.count();
         var invalid = cancelled(2);
         var offset = send(invalid);
         try {
             assertTrue(attempted.await(20, SECONDS));
+            assertEquals(successes, published.count());
             assertTrue(committed() <= offset);
         } finally {
             pending.completeExceptionally(new IllegalStateException("Failed acknowledgment"));
@@ -189,6 +198,8 @@ class NotificationKafkaIntegrationTest {
         send("{");
         awaitConsumption();
         assertEquals(0, claims());
+        assertEquals(successes + 2, published.count());
+        assertEquals(failures + 1, failed.count());
 
         try (var consumer = consumers.createConsumer(UUID.randomUUID().toString(), "dlt")) {
             var partition = new TopicPartition(DLT, 0);

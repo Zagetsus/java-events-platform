@@ -104,13 +104,85 @@ Metric: `events.event.cancellation.duration`
 | `outcome` | `success`, `rejected`, `error` |
 | `reason` | `none`, `event_not_found`, `cancellation_not_allowed`, `invalid_event`, `internal_error` |
 
+## Messaging Metrics
+
+| Metric | Type | Unit | `outcome` values |
+|--------|------|------|------------------|
+| `events.outbox.pending` | Gauge | Messages | None |
+| `events.outbox.oldest.pending.age` | Gauge | Seconds | None |
+| `events.outbox.publication.total` | Counter | Attempts | `published`, `retry_scheduled`, `transaction_failed` |
+| `events.outbox.publication.duration` | Timer | Seconds | Same as publication counter |
+| `events.notifications.processing.total` | Counter | Attempts | `created`, `duplicate`, `ignored`, `failed` |
+| `events.notifications.processing.duration` | Timer | Seconds | Same as processing counter |
+| `events.notifications.deadletter.total` | Counter | Send attempts | `published`, `failed` |
+
+All meters carry the common `application` tag. Counters and timers appear
+on first use for each outcome. Timers expose count, total time and maximum
+through Actuator. Compare deltas within the same process lifetime.
+
+### Backlog freshness
+
+Only an enabled, scheduled publisher registers the gauges. At the start
+of a polling cycle, at most once every 15 seconds per instance, one
+PostgreSQL aggregate counts every row with `published_at IS NULL` and
+calculates the age of the earliest `created_at` using database time.
+Deferred retries and blocked successors count toward the backlog.
+An empty outbox returns zero for both gauges.
+
+Actuator reads the cached pair without SQL. Both values stay fixed until
+the next successful sample. Long cycles, slow queries and polling intervals
+above 15 seconds can extend the delay. A failed query logs `sampling_failed`
+and preserves the last successful sample. Before the first successful
+measurement both values are unavailable (`NaN`). Check the logs and
+[outbox rows](messaging.md#outbox-inspection) before trusting a flat graph.
+Multiple publishers observe the same database backlog. Do not sum their gauges.
+
+### Transaction and delivery outcomes
+
+- **Publication** measures the relay transaction including selection, bounded
+  Kafka I/O and database completion. Empty successful polls are excluded.
+  `published` requires an acknowledged send and a committed publication marker.
+  `retry_scheduled` requires committed retry metadata. A failed transaction,
+  including startup failure, interruption or rollback after acknowledgment,
+  counts as `transaction_failed`. A retry may reuse the same UUID.
+- **Processing** measures a decoded message from use case entry through
+  transaction completion, including an enclosing transaction when joined.
+  `created` records a committed notification. A first claim of `event.created`
+  records `ignored`. An existing claim records `duplicate` for any type.
+  Processing errors or unsuccessful transaction completion count as `failed`.
+  These metrics exclude decoding, dead-letter handling and offset commits.
+- **Dead letters** count acknowledged sends as `published` and unconfirmed
+  sends as `failed`. Timeouts can hide broker acceptance. Acknowledgment
+  does not confirm the source offset commit. Redelivery can repeat a send.
+
+Warnings use bounded reasons and include `messageId` and `eventId` when
+available. Dead-letter logs identify the source partition and offset
+because invalid records may lack trustworthy IDs. The instrumentation
+omits record bodies and participant identifiers.
+
+### Inspecting messaging metrics
+
+Start the [messaging components](messaging.md#notification-consumer)
+and exercise the relevant workflows before filtering by outcome.
+
+```bash
+metrics=http://localhost:8080/actuator/metrics
+curl "$metrics/events.outbox.pending"
+curl "$metrics/events.outbox.oldest.pending.age"
+curl "$metrics/events.outbox.publication.total?tag=outcome:retry_scheduled"
+curl "$metrics/events.outbox.publication.duration?tag=outcome:published"
+curl "$metrics/events.notifications.processing.total?tag=outcome:duplicate"
+curl "$metrics/events.notifications.processing.duration?tag=outcome:created"
+curl "$metrics/events.notifications.deadletter.total?tag=outcome:failed"
+```
+
 ## Metric Cardinality
 
 Metric dimensions must contain bounded sets of values.
 
 The following values must not be used as metric tags:
 
-- Event identifiers.
+- Event and integration message identifiers.
 - Registration identifiers.
 - Participant identifiers.
 - Waitlist entry identifiers.
@@ -318,7 +390,7 @@ configured at this stage.
 ## Validation Strategy
 
 Observability behavior is validated through unit and
-PostgreSQL integration tests.
+PostgreSQL and Kafka integration tests.
 
 | Test Suite | Responsibility |
 |------------|----------------|
@@ -326,6 +398,10 @@ PostgreSQL integration tests.
 | WaitlistObservabilityTest | Enrollment, withdrawal and rejection metrics |
 | EventCancellationObservabilityTest | Event cancellation outcomes |
 | WaitlistPromotionObservabilityIntegrationTest | Commit and rollback behavior of the promotion counter |
+| OutboxPublisherIntegrationTest | Sampling, retry scheduling and rollback after acknowledgment |
+| NotificationInboxIntegrationTest | Committed processing outcomes and outer rollback |
+| NotificationKafkaIntegrationTest | Dead-letter sends and offset recovery |
+| DistributedWorkflowE2ETest | Scheduled gauges and bounded metric dimensions |
 | ObservabilityConfigurationTest | Actuator endpoint exposure |
 
 Manual validation can also be performed through Scalar:

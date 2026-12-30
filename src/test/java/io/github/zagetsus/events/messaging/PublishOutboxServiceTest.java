@@ -10,6 +10,7 @@ import io.github.zagetsus.events.messaging.application.port.out.IntegrationEvent
 import io.github.zagetsus.events.messaging.application.port.out.PublicationRepository;
 import io.github.zagetsus.events.messaging.application.usecase.PublishOutboxService;
 import io.github.zagetsus.events.messaging.infrastructure.adapter.in.OutboxPoller;
+import io.github.zagetsus.events.messaging.infrastructure.observability.OutboxBacklog;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -62,7 +63,9 @@ class PublishOutboxServiceTest {
     void shouldLimitWorkPerCycle() {
         var relay = mock(PublishOutboxUseCase.class);
         when(relay.publishOne()).thenReturn(true);
-        new OutboxPoller(relay, 3).poll();
+        var backlog = mock(OutboxBacklog.class);
+        new OutboxPoller(relay, 3, backlog).poll();
+        verify(backlog).refreshIfDue();
         verify(relay, times(3)).publishOne();
     }
 }

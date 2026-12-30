@@ -12,8 +12,12 @@ import io.github.zagetsus.events.messaging.application.port.in.PublishOutboxUseC
 import io.github.zagetsus.events.messaging.application.port.out.IntegrationEventPublisher;
 import io.github.zagetsus.events.messaging.application.port.out.IntegrationEventPublisher.PublicationFailure;
 import io.github.zagetsus.events.messaging.infrastructure.config.PublisherSettings;
+import io.github.zagetsus.events.messaging.infrastructure.observability.OutboxBacklog;
 import io.github.zagetsus.events.registration.application.port.in.RegisterParticipantCommand;
 import io.github.zagetsus.events.registration.application.port.in.RegisterParticipantUseCase;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -62,6 +66,14 @@ class OutboxPublisherIntegrationTest {
     @Autowired
     private PublisherSettings settings;
 
+    @Autowired
+    private MeterRegistry registry;
+
+    private double publications(String outcome) {
+        return registry.counter("events.outbox.publication.total", "outcome", outcome)
+                .count();
+    }
+
     @MockitoSpyBean
     private IntegrationEventPublisher publisher;
 
@@ -81,6 +93,53 @@ class OutboxPublisherIntegrationTest {
             jdbc.sql("DELETE FROM registrations WHERE event_id = ?").param(id).update();
             jdbc.sql("DELETE FROM events WHERE id = ?").param(id).update();
         }
+    }
+
+    @Test
+    void shouldSamplePendingAndDeferredMessagesTogetherAndRetainLastGoodSample() {
+        assertNull(registry.find("events.outbox.pending").gauge());
+        var meters = new SimpleMeterRegistry();
+        var clock = mock(Clock.class);
+        var database = spy(jdbc);
+        var backlog = new OutboxBacklog(database, clock, meters);
+        var pending = meters.get("events.outbox.pending").gauge();
+        var age = meters.get("events.outbox.oldest.pending.age").gauge();
+        assertTrue(Double.isNaN(pending.value()));
+        assertTrue(Double.isNaN(age.value()));
+        when(clock.instant()).thenReturn(Instant.EPOCH);
+        backlog.refreshIfDue();
+        assertEquals(0, pending.value());
+        assertEquals(0, age.value());
+
+        var deferred = createEvent();
+        jdbc.sql("""
+                UPDATE outbox_messages SET created_at = now() - interval '2 minutes',
+                    last_attempt_at = now(), attempt_count = 1, last_error = 'timeout',
+                    next_attempt_at = now() + interval '1 minute' WHERE event_id = ?
+                """).param(deferred).update();
+        createEvent();
+        var published = createEvent();
+        jdbc.sql("UPDATE outbox_messages SET published_at = now() WHERE event_id = ?")
+                .param(published)
+                .update();
+        backlog.refreshIfDue();
+        assertEquals(0, pending.value());
+        verify(database).sql(anyString());
+        when(clock.instant()).thenReturn(Instant.EPOCH.plusSeconds(15));
+        backlog.refreshIfDue();
+        assertEquals(2, pending.value());
+        double sampledAge = age.value();
+        assertEquals(120, sampledAge, 10);
+        verify(database, times(2)).sql(anyString());
+
+        doThrow(new IllegalStateException()).when(database).sql(anyString());
+        when(clock.instant()).thenReturn(Instant.EPOCH.plusSeconds(30));
+        backlog.refreshIfDue();
+        backlog.refreshIfDue();
+        verify(database, times(3)).sql(anyString());
+        assertEquals(2, pending.value());
+        assertEquals(sampledAge, age.value());
+        meters.getMeters().forEach(meter -> assertTrue(meter.getId().getTags().isEmpty()));
     }
 
     @Test
@@ -126,7 +185,9 @@ class OutboxPublisherIntegrationTest {
                 .when(publisher)
                 .publish(any());
 
+        double retries = publications("retry_scheduled");
         assertTrue(relay.publishOne());
+        assertEquals(retries + 1, publications("retry_scheduled"));
         assertTrue(jdbc.sql("""
                 SELECT published_at IS NULL AND attempt_count = 1 AND last_error = 'timeout'
                    AND next_attempt_at = last_attempt_at + INTERVAL '1 minute'
@@ -168,9 +229,20 @@ class OutboxPublisherIntegrationTest {
         });
         firstSend.doCallRealMethod().when(publisher).publish(any());
 
+        double successes = publications("published");
+        double failures = publications("transaction_failed");
         assertThrows(DataAccessException.class, relay::publishOne);
+        assertEquals(successes, publications("published"));
+        assertEquals(failures + 1, publications("transaction_failed"));
         assertEquals(0, published(event));
         assertTrue(relay.publishOne());
+        assertEquals(successes + 1, publications("published"));
+        assertEquals(
+                successes + 1,
+                registry.get("events.outbox.publication.duration")
+                        .tag("outcome", "published")
+                        .timer()
+                        .count());
         var sent = records(event, 2);
         assertEquals(id, messageId(sent.getFirst()));
         assertEquals(id, messageId(sent.getLast()));

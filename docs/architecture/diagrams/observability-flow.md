@@ -75,6 +75,34 @@ successfully.
 Promotion metrics are operational telemetry rather than a durable
 business audit record.
 
+## Messaging Instrumentation
+
+```mermaid
+flowchart LR
+    POLL["Scheduled publisher"] -->|At most every 15 seconds| SQL["PostgreSQL aggregate"]
+    SQL -->|Successful sample| CACHE["Cached backlog and age"]
+    CACHE --> M["Micrometer"]
+    RELAY["Relay transaction"] --> TX["Transaction completion"]
+    INBOX["Inbox transaction"] --> TX
+    TX -->|Outcome and duration| M
+    DLT["Dead-letter send"] -->|Acknowledged or failed| M
+    M --> ACT["Actuator"]
+    TX -->|Retries and failures| LOG["Structured warnings"]
+    DLT -->|Source coordinates| LOG
+    SQL -->|Sampling failure| LOG
+
+    classDef module fill:#32151B,stroke:#9E1B32,color:#F5F5F5
+    classDef infra fill:#172637,stroke:#7DA6D9,color:#F5F5F5
+    classDef output fill:#163628,stroke:#238636,color:#F5F5F5
+    class POLL,RELAY,INBOX,DLT module
+    class SQL,CACHE,TX,M infra
+    class ACT,LOG output
+```
+
+The [messaging metrics](../../operations/observability.md#messaging-metrics)
+separate PostgreSQL completion from Kafka acknowledgment. Consumer offset
+commits happen after listener processing.
+
 ## Planned Observability Stack
 
 ```mermaid

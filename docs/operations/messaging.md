@@ -220,6 +220,27 @@ change its notification. Restrict access to dead letters because their
 payloads can contain participant identifiers. Retain inbox claims for
 the full replay horizon. V7 provides no automatic deletion.
 
+## Troubleshooting Messaging
+
+Start with the [Actuator measurements](observability.md#messaging-metrics).
+Correlate warnings with PostgreSQL and Kafka using the same time window.
+
+| Signal | Investigation |
+|--------|---------------|
+| Pending count or oldest age rises | Check publisher activation and `sampling_failed` warnings. Inspect the oldest unpublished row for each affected event. A deferred head blocks later rows for that event. |
+| `retry_scheduled` increases | Check `last_error`, `attempt_count` and `next_attempt_at`. Verify broker connectivity, topic availability and write permissions. Allow the scheduled retry to reuse the original UUID. |
+| `transaction_failed` increases | Check PostgreSQL connectivity, transaction errors and shutdown interrupts. Kafka may already have acknowledged the record. Compare message UUIDs before intervening. |
+| `duplicate` increases | Check for group changes, offset commit failures and relay rollbacks. Compare inbox claims and notification rows by UUID. Preserve claims during recovery. |
+| Processing `failed` increases | Inspect database availability and constraints. A retrying record can hold up its partition. Check group lag after restoring service. |
+| Dead-letter `published` or `failed` increases | Match source partition and offset to the routing warning. Inspect headers for contract errors. For unconfirmed sends check topic access and broker health. Verify source group offsets separately before replay. |
+
+Inspect the default consumer group locally.
+
+```bash
+docker compose exec kafka /opt/kafka/bin/kafka-consumer-groups.sh \
+  --bootstrap-server kafka:29092 --describe --group events-notifications-v1
+```
+
 ## Integration Testing
 
 | Test | Scope |

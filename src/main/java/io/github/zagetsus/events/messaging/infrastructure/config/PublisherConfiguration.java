@@ -6,11 +6,15 @@ import io.github.zagetsus.events.messaging.application.port.out.PublicationRepos
 import io.github.zagetsus.events.messaging.application.usecase.PublishOutboxService;
 import io.github.zagetsus.events.messaging.infrastructure.adapter.in.OutboxPoller;
 import io.github.zagetsus.events.messaging.infrastructure.adapter.out.kafka.KafkaIntegrationEventPublisher;
+import io.github.zagetsus.events.messaging.infrastructure.observability.OutboxBacklog;
+import io.github.zagetsus.events.messaging.infrastructure.observability.PublicationAttempt;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -35,22 +39,37 @@ public class PublisherConfiguration {
             IntegrationEventPublisher publisher,
             Clock clock,
             PublisherSettings settings,
-            PlatformTransactionManager manager) {
-        var service = new PublishOutboxService(
-                repository, publisher, clock, settings.initialBackoff(), settings.maxBackoff());
+            PlatformTransactionManager manager,
+            MeterRegistry registry) {
         var transaction = new TransactionTemplate(manager);
         transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         return () -> {
             if (TransactionSynchronizationManager.isActualTransactionActive()) {
                 throw new IllegalStateException("Outbox publication requires its own transaction");
             }
-            return transaction.execute(_ -> service.publishOne());
+            var attempt = new PublicationAttempt(publisher, registry);
+            var service = new PublishOutboxService(
+                    repository, attempt, clock, settings.initialBackoff(), settings.maxBackoff());
+            try {
+                return transaction.execute(_ -> {
+                    TransactionSynchronizationManager.registerSynchronization(attempt);
+                    return service.publishOne();
+                });
+            } catch (RuntimeException failure) {
+                attempt.failed();
+                throw failure;
+            }
         };
     }
 
     @Bean
     @ConditionalOnProperty(name = "outbox.publisher.scheduled", havingValue = "true", matchIfMissing = true)
-    OutboxPoller outboxPoller(PublishOutboxUseCase relay, PublisherSettings settings) {
-        return new OutboxPoller(relay, settings.maxMessages());
+    OutboxPoller outboxPoller(
+            PublishOutboxUseCase relay,
+            PublisherSettings settings,
+            JdbcClient jdbc,
+            Clock clock,
+            MeterRegistry registry) {
+        return new OutboxPoller(relay, settings.maxMessages(), new OutboxBacklog(jdbc, clock, registry));
     }
 }

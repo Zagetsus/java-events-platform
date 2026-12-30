@@ -3,6 +3,7 @@ package io.github.zagetsus.events.notifications.infrastructure.config;
 import io.github.zagetsus.events.notifications.application.port.in.ProcessNotificationUseCase;
 import io.github.zagetsus.events.notifications.infrastructure.adapter.in.kafka.NotificationListener;
 import io.github.zagetsus.events.notifications.infrastructure.adapter.out.kafka.DeadLetterPublisher;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.util.Map;
 import org.apache.kafka.clients.admin.NewTopic;
@@ -36,11 +37,12 @@ public class NotificationKafkaConfiguration {
     DeadLetterPublisher deadLetterPublisher(
             KafkaTemplate<String, String> kafka,
             @Value("${notifications.dead-letter-topic}") String topic,
-            @Value("${notifications.dead-letter-timeout}") Duration timeout) {
+            @Value("${notifications.dead-letter-timeout}") Duration timeout,
+            MeterRegistry registry) {
         if (timeout.toMillis() < 1) {
             throw new IllegalArgumentException("Dead-letter timeout must be positive");
         }
-        return new DeadLetterPublisher(kafka, topic, timeout);
+        return new DeadLetterPublisher(kafka, topic, timeout, registry);
     }
 
     @Bean

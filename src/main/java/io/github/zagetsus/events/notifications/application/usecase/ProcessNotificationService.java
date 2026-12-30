@@ -7,9 +7,12 @@ import io.github.zagetsus.events.notifications.domain.model.NotificationType;
 
 public record ProcessNotificationService(NotificationRepository repository) implements ProcessNotificationUseCase {
     @Override
-    public void process(NotificationEvent event) {
-        if (!repository.claim(event) || "event.created".equals(event.type())) {
-            return;
+    public Outcome process(NotificationEvent event) {
+        if (!repository.claim(event)) {
+            return Outcome.DUPLICATE;
+        }
+        if ("event.created".equals(event.type())) {
+            return Outcome.IGNORED;
         }
 
         var type = switch (event.type()) {
@@ -23,5 +26,6 @@ public record ProcessNotificationService(NotificationRepository repository) impl
         };
         var recipient = type == NotificationType.EVENT_CANCELLED ? event.organizerId() : event.participantId();
         repository.save(event.messageId(), recipient, type);
+        return Outcome.CREATED;
     }
 }

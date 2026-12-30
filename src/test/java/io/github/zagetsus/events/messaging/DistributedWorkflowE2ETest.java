@@ -9,6 +9,7 @@ import io.github.zagetsus.events.KafkaTestConfiguration;
 import io.github.zagetsus.events.PostgresTestConfiguration;
 import io.github.zagetsus.events.messaging.application.port.out.IntegrationEventPublisher;
 import io.github.zagetsus.events.messaging.application.port.out.IntegrationEventPublisher.PublicationFailure;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -79,6 +80,9 @@ class DistributedWorkflowE2ETest {
 
     @Autowired
     private KafkaAdmin kafkaAdmin;
+
+    @Autowired
+    private MeterRegistry registry;
 
     @MockitoSpyBean
     private IntegrationEventPublisher publisher;
@@ -260,6 +264,15 @@ class DistributedWorkflowE2ETest {
             return received.size() >= messages.size();
         });
         assertEquals(messages, received);
+        assertNotNull(registry.get("events.outbox.pending").gauge());
+        for (var meter : registry.getMeters()) {
+            var name = meter.getId().getName();
+            if (name.startsWith("events.outbox.") || name.startsWith("events.notifications.")) {
+                for (var tag : meter.getId().getTags()) {
+                    assertTrue(List.of("application", "outcome").contains(tag.getKey()), name);
+                }
+            }
+        }
 
         // Wait for the consumer to commit even the duplicate offset before checking cardinality.
         try (var admin = Admin.create(kafkaAdmin.getConfigurationProperties())) {

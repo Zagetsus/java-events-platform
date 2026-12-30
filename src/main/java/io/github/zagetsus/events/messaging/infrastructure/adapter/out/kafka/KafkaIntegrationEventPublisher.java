@@ -7,13 +7,10 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.apache.kafka.common.errors.InterruptException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 public class KafkaIntegrationEventPublisher implements IntegrationEventPublisher {
-    private static final Logger LOGGER = LoggerFactory.getLogger(KafkaIntegrationEventPublisher.class);
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
     private final KafkaTemplate<String, String> kafka;
     private final String topic;
@@ -56,7 +53,6 @@ public class KafkaIntegrationEventPublisher implements IntegrationEventPublisher
                 throw new InterruptedException();
             }
             var reason = failure instanceof ExecutionException ? failure.getCause() : failure;
-            LOGGER.warn("Outbox publication failed for {}", message.id(), failure);
             throw new PublicationFailure(reason.getClass().getSimpleName(), reason);
         }
     }

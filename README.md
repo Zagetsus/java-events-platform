@@ -20,7 +20,7 @@
   <img alt="Spring Boot" src="https://img.shields.io/badge/Spring%20Boot-6DB33F?style=flat-square&logo=springboot&logoColor=white" />
   <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white" />
   <img alt="Gradle" src="https://img.shields.io/badge/Gradle-02303A?style=flat-square&logo=gradle&logoColor=white" />
-  <img alt="Status" src="https://img.shields.io/badge/Phase%204-In%20Progress-4169E1?style=flat-square" />
+  <img alt="Status" src="https://img.shields.io/badge/Phase%204-Completed-238636?style=flat-square" />
 </p>
 
 <p align="center">
@@ -49,7 +49,7 @@ concrete architectural requirements.
 
 Phase 3 — Waitlist & Automatic Promotion has been completed.
 
-Phase 4 — Distributed Workflows is in progress. Kafka infrastructure
+Phase 4 — Distributed Workflows is complete. Kafka infrastructure
 and transactional outbox recording are implemented. Business operations
 commit independently of broker availability. An
 [optional polling relay](docs/operations/messaging.md) publishes committed
@@ -62,7 +62,7 @@ platform does not send email, SMS or push notifications.
 | 1 | Foundation | Completed |
 | 2 | Registration | Completed |
 | 3 | Waitlist & Automatic Promotion | Completed |
-| 4 | Distributed Workflows | In progress |
+| 4 | Distributed Workflows | Completed |
 | 5 | Production Readiness | Planned |
 
 See the [project roadmap](docs/roadmap.md) for detailed milestones.
@@ -106,6 +106,7 @@ See the [project roadmap](docs/roadmap.md) for detailed milestones.
 - Spring Boot Actuator management endpoints
 - Application health information
 - Business operation metrics
+- [Messaging metrics](docs/operations/observability.md#messaging-metrics) for backlog, publication, inbox processing and dead letters
 - Event lock acquisition metrics
 - Transaction-aware promotion counter
 - Structured logging

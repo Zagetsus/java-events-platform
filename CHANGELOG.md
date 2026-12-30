@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Sampled PostgreSQL outbox backlog and oldest pending age gauges.
+- Commit-aware publication and inbox counters and timers, dead-letter acknowledgment counters and structured warnings.
+- Actuator inspection examples and messaging recovery guidance.
+
 - Distributed workflow tests for participation, scheduled publication recovery and inbox deduplication after redelivery.
 - `make e2e` to run the distributed workflow suite independently.
 
