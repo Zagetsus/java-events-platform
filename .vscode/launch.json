@@ -7,7 +7,14 @@
       "request": "launch",
       "mainClass": "io.github.zagetsus.events.JavaEventsPlatformApplication",
       "cwd": "${workspaceFolder}",
-      "console": "integratedTerminal"
-    }
+      "console": "integratedTerminal",
+      "vmArgs": "-Djavax.net.ssl.trustStore=.keycloak/truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12",
+      "env": {
+        "OUTBOX_PUBLISHER_ENABLED": "true",
+        "NOTIFICATIONS_ENABLED": "true",
+        "EVENT_CACHE_ENABLED": "true",
+        "JWT_ISSUER_URI": "https://localhost:8443/realms/java-events",
+        "JWT_JWK_SET_URI": "https://localhost:8443/realms/java-events/protocol/openid-connect/certs"
+      }    }
   ]
 }
