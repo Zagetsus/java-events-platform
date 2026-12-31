@@ -1,11 +1,13 @@
 package io.github.zagetsus.events.messaging.infrastructure.adapter.out.kafka;
 
+import io.github.zagetsus.events.infrastructure.observability.MessagingSpan;
 import io.github.zagetsus.events.messaging.application.model.IntegrationEvent;
 import io.github.zagetsus.events.messaging.application.port.out.IntegrationEventPublisher;
 import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.errors.InterruptException;
 import org.springframework.kafka.core.KafkaTemplate;
 import tools.jackson.databind.json.JsonMapper;
@@ -37,8 +39,10 @@ public class KafkaIntegrationEventPublisher implements IntegrationEventPublisher
             body.set("payload", MAPPER.readTree(message.payload()));
             var json = MAPPER.writeValueAsString(body);
 
+            var record = new ProducerRecord<>(topic, message.eventId().toString(), json);
+            MessagingSpan.inject(record.headers());
             long start = System.nanoTime();
-            var result = kafka.send(topic, message.eventId().toString(), json);
+            var result = kafka.send(record);
             long remaining = timeout.toNanos() - (System.nanoTime() - start);
             result.get(Math.max(0, remaining), TimeUnit.NANOSECONDS);
         } catch (ExecutionException | TimeoutException | RuntimeException failure) {

@@ -112,6 +112,7 @@ transaction without triggering promotion.
 | [ADR-0008](ADR/0008-adopt-transactional-inbox.md) | Transactional inbox |
 | [ADR-0009](ADR/0009-adopt-redis-for-event-query-caching.md) | Optional Redis event details cache |
 | [ADR-0010](ADR/0010-delegate-authentication-and-authorize-jwt-requests.md) | Delegated authentication and JWT authorization |
+| [ADR-0011](ADR/0011-propagate-w3c-trace-context.md) | Distributed tracing across messaging |
 
 ## Evolution Strategy
 
@@ -120,8 +121,8 @@ remains authoritative for business state and notification records.
 External delivery is outside the current notification workflow.
 
 Event details may be cached in Redis outside transactions.
-Distributed tracing and centralized monitoring will be
-introduced according to the project roadmap.
+Micrometer Tracing and OpenTelemetry connect HTTP requests to Kafka
+deliveries through the outbox. Centralized monitoring remains planned.
 
 ---
 

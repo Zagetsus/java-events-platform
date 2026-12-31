@@ -29,6 +29,9 @@ import java.util.concurrent.Executors;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -142,9 +145,21 @@ class OutboxPublisherIntegrationTest {
         meters.getMeters().forEach(meter -> assertTrue(meter.getId().getTags().isEmpty()));
     }
 
-    @Test
-    void shouldPublishExactEnvelopeOnce() {
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = "invalid-parent")
+    void shouldPublishExactEnvelopeOnceWithoutValidContext(String parent) {
         var event = createEvent();
+        if (parent != null) {
+            jdbc.sql("UPDATE outbox_messages SET traceparent = ? WHERE event_id = ?")
+                    .params(parent, event)
+                    .update();
+        } else {
+            assertTrue(jdbc.sql("SELECT traceparent IS NULL FROM outbox_messages WHERE event_id = ?")
+                    .param(event)
+                    .query(Boolean.class)
+                    .single());
+        }
         var mapper = JsonMapper.builder().build();
         var expected = jdbc.sql("""
                 SELECT id, occurred_at, payload FROM outbox_messages WHERE event_id = ?

@@ -12,6 +12,19 @@ The polling relay is disabled by default. Business operations can commit while K
 The local environment uses a single-node KRaft broker managed
 through Docker Compose.
 
+## Tracing delayed delivery
+
+Flyway V8 adds a nullable `traceparent` to the outbox. Compare its trace ID
+with the [structured logs](observability.md#distributed-tracing). The stored
+span ID identifies the request-side parent. Kafka carries the producer span ID
+for that attempt. A retry preserves the trace and message UUID while creating
+a new span. The envelope and business payload remain unchanged.
+
+Old rows and records with missing or invalid context still process normally
+under fresh traces. Duplicate trace headers are ignored. Trace data never
+participates in inbox deduplication. Use the message UUID to investigate
+redelivery across disconnected traces.
+
 ## Local Environment
 
 | Service | Address |

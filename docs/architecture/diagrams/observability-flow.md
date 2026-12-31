@@ -103,6 +103,23 @@ The [messaging metrics](../../operations/observability.md#messaging-metrics)
 separate PostgreSQL completion from Kafka acknowledgment. Consumer offset
 commits happen after listener processing.
 
+## Distributed Tracing
+
+```mermaid
+flowchart LR
+    HTTP["HTTP server span"] --> TX["Business transaction"]
+    TX -->|Atomic INSERT| DB["Outbox traceparent"]
+    DB --> SEND["Producer attempt"]
+    DB --> RETRY["Retry span"]
+    RETRY -->|Kafka traceparent| PROCESS["Notification consumer span"]
+    PROCESS --> INBOX["Inbox transaction"]
+    classDef trace fill:#32151B,stroke:#9E1B32,color:#F5F5F5
+    class HTTP,SEND,RETRY,PROCESS trace
+```
+
+This example shows a failed first attempt and a successful retry.
+Both attempts share the original request parent.
+
 ## Planned Observability Stack
 
 ```mermaid
@@ -117,7 +134,6 @@ flowchart LR
         PROM["Prometheus"]
         COL["Log Collector"]
         LOKI["Loki"]
-        OTEL["OpenTelemetry"]
         TEMPO["Tempo"]
         GF["Grafana"]
         ALERT["Alerting"]
@@ -129,7 +145,7 @@ flowchart LR
     LOG -.-> COL
     COL -.-> LOKI
 
-    APP -.-> OTEL
+    APP --> OTEL["OpenTelemetry"]
     OTEL -.-> TEMPO
 
     GF -.->|Query| PROM
@@ -140,8 +156,8 @@ flowchart LR
     classDef current fill:#163628,stroke:#238636,color:#F5F5F5
     classDef planned fill:#32151B,stroke:#9E1B32,color:#F5F5F5
 
-    class APP,MIC,LOG,ACT current
-    class ENDPOINT,PROM,COL,LOKI,OTEL,TEMPO,GF,ALERT planned
+    class APP,MIC,LOG,ACT,OTEL current
+    class ENDPOINT,PROM,COL,LOKI,TEMPO,GF,ALERT planned
 ```
 
 Green components are currently implemented.

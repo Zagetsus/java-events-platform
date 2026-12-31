@@ -9,6 +9,7 @@ import io.github.zagetsus.events.messaging.infrastructure.adapter.out.kafka.Kafk
 import io.github.zagetsus.events.messaging.infrastructure.observability.OutboxBacklog;
 import io.github.zagetsus.events.messaging.infrastructure.observability.PublicationAttempt;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.opentelemetry.api.trace.Tracer;
 import java.time.Clock;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -40,6 +41,7 @@ public class PublisherConfiguration {
             Clock clock,
             PublisherSettings settings,
             PlatformTransactionManager manager,
+            Tracer tracer,
             MeterRegistry registry) {
         var transaction = new TransactionTemplate(manager);
         transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -47,7 +49,7 @@ public class PublisherConfiguration {
             if (TransactionSynchronizationManager.isActualTransactionActive()) {
                 throw new IllegalStateException("Outbox publication requires its own transaction");
             }
-            var attempt = new PublicationAttempt(publisher, registry);
+            var attempt = new PublicationAttempt(publisher, registry, tracer);
             var service = new PublishOutboxService(
                     repository, attempt, clock, settings.initialBackoff(), settings.maxBackoff());
             try {

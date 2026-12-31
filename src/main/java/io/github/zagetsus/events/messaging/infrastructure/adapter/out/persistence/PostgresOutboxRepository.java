@@ -1,5 +1,6 @@
 package io.github.zagetsus.events.messaging.infrastructure.adapter.out.persistence;
 
+import io.github.zagetsus.events.infrastructure.observability.MessagingSpan;
 import io.github.zagetsus.events.messaging.application.model.IntegrationEvent;
 import io.github.zagetsus.events.messaging.application.port.out.OutboxRepository;
 import java.time.ZoneOffset;
@@ -28,7 +29,7 @@ public class PostgresOutboxRepository implements OutboxRepository {
                             event_type,
                             event_version,
                             occurred_at,
-                            payload
+                            payload, traceparent
                         )
                         VALUES (
                             :id,
@@ -36,7 +37,7 @@ public class PostgresOutboxRepository implements OutboxRepository {
                             :eventType,
                             :eventVersion,
                             :occurredAt,
-                            CAST(:payload AS jsonb)
+                            CAST(:payload AS jsonb), :traceparent
                         )
                         """)
                 .param("id", event.id())
@@ -45,6 +46,7 @@ public class PostgresOutboxRepository implements OutboxRepository {
                 .param("eventVersion", event.version())
                 .param("occurredAt", event.occurredAt().atOffset(ZoneOffset.UTC))
                 .param("payload", event.payload())
+                .param("traceparent", MessagingSpan.currentParent())
                 .update();
     }
 }
