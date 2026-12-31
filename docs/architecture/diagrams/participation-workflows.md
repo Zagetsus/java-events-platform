@@ -2,6 +2,11 @@
 
 # Participation Workflows
 
+Controllers derive the actor UUID from the validated JWT subject after
+role authorization. Registration and waitlist requests keep the required
+`participantId` field. A mismatch returns 403 before the transaction.
+No rejected ownership check produces an outbox message.
+
 ## Participant Registration
 
 ```mermaid
@@ -14,7 +19,7 @@ sequenceDiagram
     participant DB as PostgreSQL
 
     P->>API: POST /events/{eventId}/registrations
-    API->>UC: Execute registration
+    API->>UC: Execute registration as authenticated participant
     UC->>DB: BEGIN
     UC->>DB: Lock event FOR UPDATE
     DB-->>UC: Event state, start time and capacity
@@ -57,7 +62,7 @@ sequenceDiagram
     participant DB as PostgreSQL
 
     P->>API: POST /events/{eventId}/waitlist
-    API->>UC: Execute enrollment
+    API->>UC: Execute enrollment as authenticated participant
     UC->>DB: BEGIN
     UC->>DB: Lock event FOR UPDATE
     DB-->>UC: Event state, start time and capacity
@@ -94,19 +99,23 @@ sequenceDiagram
     participant DB as PostgreSQL
 
     P->>API: DELETE /events/{eventId}/waitlist/{entryId}
-    API->>UC: Execute withdrawal
+    API->>UC: Execute withdrawal with actor UUID
     UC->>DB: BEGIN
     UC->>DB: Lock event FOR UPDATE
     UC->>DB: Find entry by event and entry ID
 
-    alt Entry is WAITING
+    UC->>UC: Compare participant with actor before checking status
+    alt Entry missing or owned by another participant
+        UC->>DB: ROLLBACK
+        API-->>P: 404 Not Found
+    else Owned entry is WAITING
         UC->>DB: Update status to WITHDRAWN
         UC->>DB: COMMIT
         API-->>P: 204 No Content
-    else Entry unavailable or terminal
+    else Owned entry is terminal
         UC->>DB: ROLLBACK
         UC-->>API: Business rejection
-        API-->>P: 404 or 409
+        API-->>P: 409 Conflict
     end
 ```
 
@@ -126,10 +135,14 @@ sequenceDiagram
     participant DB as PostgreSQL
 
     P->>API: DELETE /events/{eventId}/registrations/{registrationId}
-    API->>UC: Execute cancellation
+    API->>UC: Execute cancellation with actor UUID
     UC->>DB: BEGIN
     UC->>DB: Lock event FOR UPDATE
-    UC->>DB: Retrieve confirmed registration
+    UC->>DB: Find registration by event and registration ID
+    break Missing or owned by another participant
+        UC->>DB: ROLLBACK
+        API-->>P: 404 Not Found
+    end
     UC->>UC: Validate cancellation
     UC->>DB: Update registration to CANCELLED
     UC->>PROM: Promote next eligible participant
@@ -158,7 +171,7 @@ sequenceDiagram
 If promotion fails, registration cancellation and all promotion
 changes must roll back together.
 
-The sequence above describes the successful cancellation paths.
+The sequence above shows ownership rejection and successful cancellation paths.
 Business rule violations and unexpected failures terminate the
 transaction without partial persistence.
 
@@ -175,9 +188,13 @@ sequenceDiagram
     participant DB as PostgreSQL
 
     O->>API: POST /events/{eventId}/cancel
-    API->>UC: Execute event cancellation
+    API->>UC: Execute event cancellation with actor UUID
     UC->>DB: BEGIN
     UC->>DB: Lock event FOR UPDATE
+    break Actor differs from locked event organizer
+        UC->>DB: ROLLBACK
+        API-->>O: 403 Forbidden
+    end
     UC->>UC: Validate OPEN state
     UC->>DB: Update event to CANCELLED
     UC->>INV: Invalidate active participation

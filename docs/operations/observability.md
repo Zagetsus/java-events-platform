@@ -14,12 +14,15 @@ use cases.
 
 | Endpoint | Purpose |
 |----------|---------|
-| `/actuator/health` | Application and dependency health |
+| `/actuator/health` | Anonymous overall status only |
 | `/actuator/info` | Application information |
 | `/actuator/metrics` | Available metrics |
 | `/actuator/metrics/{metricName}` | Metric measurements and available dimensions |
 
-Management endpoints are intentionally limited during development.
+Info and metrics require a bearer token with the `OPERATOR` role.
+Set `OPERATOR_TOKEN` to an access token from the trusted issuer before
+running the local examples. Keep tokens out of logs and source control.
+See [ADR-0010](../architecture/ADR/0010-delegate-authentication-and-authorize-jwt-requests.md) for the token contract.
 
 Sensitive operational endpoints, such as `/actuator/env`, are
 not exposed by the current configuration.
@@ -102,7 +105,7 @@ Metric: `events.event.cancellation.duration`
 |-----------|--------|
 | `operation` | `cancel` |
 | `outcome` | `success`, `rejected`, `error` |
-| `reason` | `none`, `event_not_found`, `cancellation_not_allowed`, `invalid_event`, `internal_error` |
+| `reason` | `none`, `event_not_found`, `not_owner`, `cancellation_not_allowed`, `invalid_event`, `internal_error` |
 
 ## Messaging Metrics
 
@@ -167,13 +170,13 @@ and exercise the relevant workflows before filtering by outcome.
 
 ```bash
 metrics=http://localhost:8080/actuator/metrics
-curl "$metrics/events.outbox.pending"
-curl "$metrics/events.outbox.oldest.pending.age"
-curl "$metrics/events.outbox.publication.total?tag=outcome:retry_scheduled"
-curl "$metrics/events.outbox.publication.duration?tag=outcome:published"
-curl "$metrics/events.notifications.processing.total?tag=outcome:duplicate"
-curl "$metrics/events.notifications.processing.duration?tag=outcome:created"
-curl "$metrics/events.notifications.deadletter.total?tag=outcome:failed"
+curl -H "Authorization: Bearer $OPERATOR_TOKEN" "$metrics/events.outbox.pending"
+curl -H "Authorization: Bearer $OPERATOR_TOKEN" "$metrics/events.outbox.oldest.pending.age"
+curl -H "Authorization: Bearer $OPERATOR_TOKEN" "$metrics/events.outbox.publication.total?tag=outcome:retry_scheduled"
+curl -H "Authorization: Bearer $OPERATOR_TOKEN" "$metrics/events.outbox.publication.duration?tag=outcome:published"
+curl -H "Authorization: Bearer $OPERATOR_TOKEN" "$metrics/events.notifications.processing.total?tag=outcome:duplicate"
+curl -H "Authorization: Bearer $OPERATOR_TOKEN" "$metrics/events.notifications.processing.duration?tag=outcome:created"
+curl -H "Authorization: Bearer $OPERATOR_TOKEN" "$metrics/events.notifications.deadletter.total?tag=outcome:failed"
 ```
 
 ## Metric Cardinality
@@ -325,13 +328,13 @@ The promotion counter is registered during application initialization.
 ### Available Metrics
 
 ```bash
-curl -s http://localhost:8080/actuator/metrics
+curl -H "Authorization: Bearer $OPERATOR_TOKEN" -s http://localhost:8080/actuator/metrics
 ```
 
 ### Successful Registrations
 
 ```bash
-curl -sG \
+curl -H "Authorization: Bearer $OPERATOR_TOKEN" -sG \
   --data-urlencode 'tag=operation:register' \
   --data-urlencode 'tag=outcome:success' \
   http://localhost:8080/actuator/metrics/events.registration.operation.duration
@@ -340,7 +343,7 @@ curl -sG \
 ### Acquired Event Locks
 
 ```bash
-curl -sG \
+curl -H "Authorization: Bearer $OPERATOR_TOKEN" -sG \
   --data-urlencode 'tag=outcome:acquired' \
   http://localhost:8080/actuator/metrics/events.registration.event.lock.duration
 ```
@@ -348,7 +351,7 @@ curl -sG \
 ### Successful Waitlist Enrollment
 
 ```bash
-curl -sG \
+curl -H "Authorization: Bearer $OPERATOR_TOKEN" -sG \
   --data-urlencode 'tag=operation:join' \
   --data-urlencode 'tag=outcome:success' \
   http://localhost:8080/actuator/metrics/events.waitlist.operation.duration
@@ -357,14 +360,14 @@ curl -sG \
 ### Committed Waitlist Promotions
 
 ```bash
-curl -s \
+curl -H "Authorization: Bearer $OPERATOR_TOKEN" -s \
   http://localhost:8080/actuator/metrics/events.waitlist.promotion.total
 ```
 
 ### Successful Event Cancellations
 
 ```bash
-curl -sG \
+curl -H "Authorization: Bearer $OPERATOR_TOKEN" -sG \
   --data-urlencode 'tag=outcome:success' \
   http://localhost:8080/actuator/metrics/events.event.cancellation.duration
 ```
@@ -404,7 +407,10 @@ PostgreSQL and Kafka integration tests.
 | DistributedWorkflowE2ETest | Scheduled gauges and bounded metric dimensions |
 | ObservabilityConfigurationTest | Actuator endpoint exposure |
 
-Manual validation can also be performed through Scalar:
+For manual validation in Scalar, use an ORGANIZER token and separate
+PARTICIPANT tokens for the two participants. Match request IDs to each
+token's subject. Switch back to the registration owner to cancel the
+registration and the event owner to cancel the event. Use OPERATOR for metrics.
 
 1. Create an event with capacity for one participant.
 2. Register the first participant.
@@ -423,7 +429,7 @@ are reset when the application restarts.
 Metrics are not durable business records and must not be used
 as the authoritative source for participant registration counts.
 
-Management endpoints must be protected before public deployment.
+Restrict management network access and use HTTPS outside local development.
 
 The application does not yet provide centralized metric storage,
 log aggregation, distributed tracing or production alerting.

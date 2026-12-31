@@ -1,10 +1,14 @@
 package io.github.zagetsus.events.waitlist.infrastructure.adapter.in.web;
 
 import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import io.github.zagetsus.events.JwtTestConfiguration;
+import io.github.zagetsus.events.infrastructure.config.JwtConfiguration;
+import io.github.zagetsus.events.infrastructure.config.SecurityConfiguration;
 import io.github.zagetsus.events.waitlist.application.exception.WaitlistRejectedException;
 import io.github.zagetsus.events.waitlist.application.exception.WaitlistRejectedException.Reason;
 import io.github.zagetsus.events.waitlist.application.port.in.JoinWaitlistCommand;
@@ -18,11 +22,15 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+@Import({SecurityConfiguration.class, JwtConfiguration.class, JwtTestConfiguration.class})
 @WebMvcTest(WaitlistController.class)
 class WaitlistControllerTest {
 
@@ -38,6 +46,9 @@ class WaitlistControllerTest {
                 "participantId": "%s"
             }
             """.formatted(PARTICIPANT_ID);
+
+    private final RequestPostProcessor actor = jwt().jwt(token -> token.subject(PARTICIPANT_ID.toString()))
+            .authorities(new SimpleGrantedAuthority("ROLE_PARTICIPANT"));
 
     @Autowired
     private MockMvc mockMvc;
@@ -68,6 +79,7 @@ class WaitlistControllerTest {
     void shouldRejectInvalidRequestBody(String requestBody) throws Exception {
 
         mockMvc.perform(post(ENDPOINT, EVENT_ID)
+                        .with(actor)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
                 .andExpect(status().isBadRequest())
@@ -81,6 +93,7 @@ class WaitlistControllerTest {
     void shouldRejectInvalidEventIdentifier() throws Exception {
 
         mockMvc.perform(post(ENDPOINT, "invalid-id")
+                        .with(actor)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(REQUEST_BODY))
                 .andExpect(status().isBadRequest())
@@ -128,17 +141,17 @@ class WaitlistControllerTest {
     @Test
     void shouldWithdrawFromWaitlist() throws Exception {
 
-        mockMvc.perform(delete(WITHDRAWAL_ENDPOINT, EVENT_ID, ENTRY_ID))
+        mockMvc.perform(delete(WITHDRAWAL_ENDPOINT, EVENT_ID, ENTRY_ID).with(actor))
                 .andExpect(status().isNoContent())
                 .andExpect(content().string(""));
 
-        verify(withdrawWaitlistUseCase).execute(new WithdrawWaitlistCommand(EVENT_ID, ENTRY_ID));
+        verify(withdrawWaitlistUseCase).execute(new WithdrawWaitlistCommand(EVENT_ID, ENTRY_ID, PARTICIPANT_ID));
     }
 
     @Test
     void shouldRejectInvalidWaitlistEntryIdentifier() throws Exception {
 
-        mockMvc.perform(delete(WITHDRAWAL_ENDPOINT, EVENT_ID, "invalid-id"))
+        mockMvc.perform(delete(WITHDRAWAL_ENDPOINT, EVENT_ID, "invalid-id").with(actor))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
 
@@ -151,9 +164,9 @@ class WaitlistControllerTest {
 
         doThrow(new WaitlistRejectedException(reason, title))
                 .when(withdrawWaitlistUseCase)
-                .execute(new WithdrawWaitlistCommand(EVENT_ID, ENTRY_ID));
+                .execute(new WithdrawWaitlistCommand(EVENT_ID, ENTRY_ID, PARTICIPANT_ID));
 
-        mockMvc.perform(delete(WITHDRAWAL_ENDPOINT, EVENT_ID, ENTRY_ID))
+        mockMvc.perform(delete(WITHDRAWAL_ENDPOINT, EVENT_ID, ENTRY_ID).with(actor))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.title").value(title))
@@ -165,15 +178,18 @@ class WaitlistControllerTest {
 
         doThrow(new WaitlistRejectedException(Reason.WITHDRAWAL_NOT_ALLOWED, "Only waiting entries can be withdrawn"))
                 .when(withdrawWaitlistUseCase)
-                .execute(new WithdrawWaitlistCommand(EVENT_ID, ENTRY_ID));
+                .execute(new WithdrawWaitlistCommand(EVENT_ID, ENTRY_ID, PARTICIPANT_ID));
 
-        mockMvc.perform(delete(WITHDRAWAL_ENDPOINT, EVENT_ID, ENTRY_ID))
+        mockMvc.perform(delete(WITHDRAWAL_ENDPOINT, EVENT_ID, ENTRY_ID).with(actor))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.reason").value("WITHDRAWAL_NOT_ALLOWED"));
     }
 
     private MockHttpServletRequestBuilder validRequest() {
-        return post(ENDPOINT, EVENT_ID).contentType(MediaType.APPLICATION_JSON).content(REQUEST_BODY);
+        return post(ENDPOINT, EVENT_ID)
+                .with(actor)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(REQUEST_BODY);
     }
 }

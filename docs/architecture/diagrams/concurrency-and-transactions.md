@@ -100,7 +100,9 @@ flowchart TB
     DONE["Cancellation completed"]
     ERROR["No partial state persisted"]
 
-    START --> LOCK --> CANCEL --> ELIGIBLE
+    START --> LOCK --> OWNER{"Registration belongs to event and actor?"}
+    OWNER -->|Yes| CANCEL --> ELIGIBLE
+    OWNER -->|No, return 404| ROLLBACK
 
     ELIGIBLE -->|No| COMMIT
     ELIGIBLE -->|Yes| INSERT --> PROMOTE --> SUCCESS

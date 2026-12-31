@@ -28,6 +28,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class CancelRegistrationServiceTest {
 
     private static final UUID EVENT_ID = UUID.randomUUID();
+    private static final UUID PARTICIPANT_ID = UUID.randomUUID();
     private static final UUID REGISTRATION_ID = UUID.randomUUID();
     private static final Instant NOW = Instant.parse("2026-12-28T12:00:00Z");
     private static final Instant STARTS_AT = Instant.parse("2027-01-15T14:00:00Z");
@@ -69,16 +70,30 @@ class CancelRegistrationServiceTest {
     }
 
     @Test
+    void shouldHideAnotherParticipantsRegistrationBeforeCancellation() {
+        givenEvent(STARTS_AT);
+        var registration = givenRegistration();
+        var command = new CancelRegistrationCommand(EVENT_ID, REGISTRATION_ID, UUID.randomUUID());
+
+        var rejected = assertThrows(RegistrationRejectedException.class, () -> service.execute(command));
+
+        assertEquals(Reason.REGISTRATION_NOT_FOUND, rejected.getReason());
+        assertEquals(RegistrationStatus.CONFIRMED, registration.getStatus());
+        verify(registrationRepository, never()).updateStatus(any());
+        verifyNoInteractions(lifecycleEvents, promotionService);
+    }
+
+    @Test
     void shouldRejectInvalidCommand() {
         assertThrows(InvalidRegistrationException.class, () -> service.execute(null));
 
         assertThrows(
                 InvalidRegistrationException.class,
-                () -> service.execute(new CancelRegistrationCommand(null, REGISTRATION_ID)));
+                () -> service.execute(new CancelRegistrationCommand(null, REGISTRATION_ID, PARTICIPANT_ID)));
 
         assertThrows(
                 InvalidRegistrationException.class,
-                () -> service.execute(new CancelRegistrationCommand(EVENT_ID, null)));
+                () -> service.execute(new CancelRegistrationCommand(EVENT_ID, null, PARTICIPANT_ID)));
 
         verifyNoInteractions(eventRepository, registrationRepository);
     }
@@ -141,7 +156,7 @@ class CancelRegistrationServiceTest {
     }
 
     private Registration givenRegistration() {
-        var registration = Registration.confirm(REGISTRATION_ID, EVENT_ID, UUID.randomUUID(), NOW.minusSeconds(60));
+        var registration = Registration.confirm(REGISTRATION_ID, EVENT_ID, PARTICIPANT_ID, NOW.minusSeconds(60));
 
         when(registrationRepository.findByIdAndEventId(REGISTRATION_ID, EVENT_ID))
                 .thenReturn(Optional.of(registration));
@@ -150,6 +165,6 @@ class CancelRegistrationServiceTest {
     }
 
     private CancelRegistrationCommand createCommand() {
-        return new CancelRegistrationCommand(EVENT_ID, REGISTRATION_ID);
+        return new CancelRegistrationCommand(EVENT_ID, REGISTRATION_ID, PARTICIPANT_ID);
     }
 }

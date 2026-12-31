@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.zagetsus.events.waitlist.application.exception.WaitlistRejectedException;
@@ -51,7 +52,7 @@ class WithdrawWaitlistServiceTest {
 
         when(waitlistRepository.updateStatus(entry)).thenReturn(true);
 
-        service.execute(new WithdrawWaitlistCommand(eventId, entry.id()));
+        service.execute(new WithdrawWaitlistCommand(eventId, entry.id(), participantId));
 
         assertEquals(WaitlistStatus.WITHDRAWN, entry.status());
 
@@ -102,15 +103,30 @@ class WithdrawWaitlistServiceTest {
     }
 
     @Test
+    void shouldHideAnotherParticipantsEntryBeforeWithdrawal() {
+        mockEvent();
+        mockEntry();
+        var command = new WithdrawWaitlistCommand(eventId, entry.id(), UUID.randomUUID());
+
+        var rejected = assertThrows(WaitlistRejectedException.class, () -> service.execute(command));
+
+        assertEquals(Reason.WAITLIST_ENTRY_NOT_FOUND, rejected.getReason());
+        assertEquals(WaitlistStatus.WAITING, entry.status());
+        verify(waitlistRepository, never()).updateStatus(any());
+        verifyNoInteractions(lifecycleEvents);
+    }
+
+    @Test
     void shouldRejectInvalidCommand() {
         assertThrows(InvalidWaitlistEntryException.class, () -> service.execute(null));
 
         assertThrows(
                 InvalidWaitlistEntryException.class,
-                () -> service.execute(new WithdrawWaitlistCommand(null, entry.id())));
+                () -> service.execute(new WithdrawWaitlistCommand(null, entry.id(), participantId)));
 
         assertThrows(
-                InvalidWaitlistEntryException.class, () -> service.execute(new WithdrawWaitlistCommand(eventId, null)));
+                InvalidWaitlistEntryException.class,
+                () -> service.execute(new WithdrawWaitlistCommand(eventId, null, participantId)));
 
         verify(waitlistRepository, never()).updateStatus(any());
     }
@@ -128,7 +144,7 @@ class WithdrawWaitlistServiceTest {
     private void assertRejected(Reason reason) {
         var exception = assertThrows(
                 WaitlistRejectedException.class,
-                () -> service.execute(new WithdrawWaitlistCommand(eventId, entry.id())));
+                () -> service.execute(new WithdrawWaitlistCommand(eventId, entry.id(), participantId)));
 
         assertEquals(reason, exception.getReason());
     }

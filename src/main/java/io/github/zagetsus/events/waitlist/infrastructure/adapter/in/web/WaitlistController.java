@@ -22,6 +22,9 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -46,6 +49,8 @@ public class WaitlistController {
 
     @PostMapping
     @Operation(summary = "Join an event waitlist", description = """
+            PARTICIPANT required. The participantId must match the JWT subject or the request returns 403.
+
             Adds a participant to the waitlist of an open event
             when its capacity has been reached and before it starts.
 
@@ -131,12 +136,17 @@ public class WaitlistController {
                                 }))
     })
     public ResponseEntity<JoinWaitlistResponse> join(
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
             @Parameter(description = "Unique identifier of the event", example = "dce0cf2b-3519-49c2-8c97-9efe2344b646")
                     @PathVariable("eventId")
                     UUID eventId,
             @Valid @RequestBody JoinWaitlistRequest request) {
+        var actorId = UUID.fromString(jwt.getSubject());
+        if (!actorId.equals(request.participantId())) {
+            throw new AccessDeniedException("Access denied.");
+        }
 
-        var entryId = joinWaitlistUseCase.execute(new JoinWaitlistCommand(eventId, request.participantId()));
+        var entryId = joinWaitlistUseCase.execute(new JoinWaitlistCommand(eventId, actorId));
 
         var location = URI.create("/api/v1/events/" + eventId + "/waitlist/" + entryId);
 
@@ -145,6 +155,8 @@ public class WaitlistController {
 
     @DeleteMapping("/{entryId}")
     @Operation(summary = "Withdraw from an event waitlist", description = """
+            Only the owning PARTICIPANT may withdraw. Missing, foreign or cross-event entries return 404.
+
             Withdraws an active waitlist entry while preserving its history.
             Entries in terminal states cannot be withdrawn.
             """)
@@ -159,7 +171,7 @@ public class WaitlistController {
                                 schema = @Schema(implementation = ProblemDetail.class))),
         @ApiResponse(
                 responseCode = "404",
-                description = "Event or waitlist entry not found",
+                description = "Event or waitlist entry not found for this participant",
                 content =
                         @Content(
                                 mediaType = "application/problem+json",
@@ -181,10 +193,12 @@ public class WaitlistController {
                                 """)))
     })
     public ResponseEntity<Void> withdraw(
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
             @Parameter(description = "Unique identifier of the event") @PathVariable("eventId") UUID eventId,
             @Parameter(description = "Unique identifier of the waitlist entry") @PathVariable("entryId") UUID entryId) {
 
-        withdrawWaitlistUseCase.execute(new WithdrawWaitlistCommand(eventId, entryId));
+        var actorId = UUID.fromString(jwt.getSubject());
+        withdrawWaitlistUseCase.execute(new WithdrawWaitlistCommand(eventId, entryId, actorId));
 
         return ResponseEntity.noContent().build();
     }

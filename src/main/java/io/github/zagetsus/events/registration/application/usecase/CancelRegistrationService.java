@@ -46,6 +46,7 @@ public class CancelRegistrationService implements CancelRegistrationUseCase {
 
         var registration = registrationRepository
                 .findByIdAndEventId(command.registrationId(), event.id())
+                .filter(candidate -> candidate.getParticipantId().equals(command.actorId()))
                 .orElseThrow(() -> new RegistrationRejectedException(
                         Reason.REGISTRATION_NOT_FOUND, "Registration not found: " + command.registrationId()));
 

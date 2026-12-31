@@ -75,6 +75,7 @@ class EventCancellationIntegrationTest {
     @MockitoSpyBean
     private WaitlistInvalidationRepository waitlistInvalidationRepository;
 
+    private final UUID organizerId = UUID.randomUUID();
     private UUID eventId;
 
     @BeforeEach
@@ -82,7 +83,7 @@ class EventCancellationIntegrationTest {
         var now = clock.instant();
 
         eventId = createEventUseCase.execute(
-                new CreateEventCommand(UUID.randomUUID(), "Event cancellation test", now.plus(Duration.ofDays(1)), 1));
+                new CreateEventCommand(organizerId, "Event cancellation test", now.plus(Duration.ofDays(1)), 1));
     }
 
     @AfterEach
@@ -116,9 +117,10 @@ class EventCancellationIntegrationTest {
         var registrationId = register(registeredParticipant);
 
         var waitingEntryId = joinWaitlist(waitingParticipant);
-        var withdrawnEntryId = joinWaitlist(UUID.randomUUID());
+        var withdrawingParticipant = UUID.randomUUID();
+        var withdrawnEntryId = joinWaitlist(withdrawingParticipant);
 
-        withdrawWaitlistUseCase.execute(new WithdrawWaitlistCommand(eventId, withdrawnEntryId));
+        withdrawWaitlistUseCase.execute(new WithdrawWaitlistCommand(eventId, withdrawnEntryId, withdrawingParticipant));
 
         cancelEvent();
 
@@ -252,7 +254,7 @@ class EventCancellationIntegrationTest {
     }
 
     private void cancelEvent() {
-        cancelEventUseCase.execute(new CancelEventCommand(eventId));
+        cancelEventUseCase.execute(new CancelEventCommand(eventId, organizerId));
     }
 
     private String eventStatus() {

@@ -1,10 +1,14 @@
 package io.github.zagetsus.events.registration.infrastructure.adapter.in.web;
 
 import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import io.github.zagetsus.events.JwtTestConfiguration;
+import io.github.zagetsus.events.infrastructure.config.JwtConfiguration;
+import io.github.zagetsus.events.infrastructure.config.SecurityConfiguration;
 import io.github.zagetsus.events.registration.application.exception.RegistrationRejectedException;
 import io.github.zagetsus.events.registration.application.exception.RegistrationRejectedException.Reason;
 import io.github.zagetsus.events.registration.application.port.in.CancelRegistrationCommand;
@@ -19,11 +23,15 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+@Import({SecurityConfiguration.class, JwtConfiguration.class, JwtTestConfiguration.class})
 @WebMvcTest(RegistrationController.class)
 class RegistrationControllerTest {
 
@@ -40,6 +48,9 @@ class RegistrationControllerTest {
             """.formatted(PARTICIPANT_ID);
 
     private static final String CANCELLATION_ENDPOINT = ENDPOINT + "/{registrationId}";
+
+    private final RequestPostProcessor actor = jwt().jwt(token -> token.subject(PARTICIPANT_ID.toString()))
+            .authorities(new SimpleGrantedAuthority("ROLE_PARTICIPANT"));
 
     @Autowired
     private MockMvc mockMvc;
@@ -70,6 +81,7 @@ class RegistrationControllerTest {
     @ValueSource(strings = {"{}", "{\"participantId\":null}", "{\"participantId\":\"invalid-id\"}"})
     void shouldRejectInvalidRequestBody(String requestBody) throws Exception {
         mockMvc.perform(post(ENDPOINT, EVENT_ID)
+                        .with(actor)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
                 .andExpect(status().isBadRequest())
@@ -82,6 +94,7 @@ class RegistrationControllerTest {
     @Test
     void shouldRejectInvalidEventIdentifier() throws Exception {
         mockMvc.perform(post(ENDPOINT, "invalid-id")
+                        .with(actor)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(REQUEST_BODY))
                 .andExpect(status().isBadRequest())
@@ -141,16 +154,17 @@ class RegistrationControllerTest {
 
     @Test
     void shouldCancelRegistration() throws Exception {
-        mockMvc.perform(delete(CANCELLATION_ENDPOINT, EVENT_ID, REGISTRATION_ID))
+        mockMvc.perform(delete(CANCELLATION_ENDPOINT, EVENT_ID, REGISTRATION_ID).with(actor))
                 .andExpect(status().isNoContent())
                 .andExpect(content().string(""));
 
-        verify(cancelRegistrationUseCase).execute(new CancelRegistrationCommand(EVENT_ID, REGISTRATION_ID));
+        verify(cancelRegistrationUseCase)
+                .execute(new CancelRegistrationCommand(EVENT_ID, REGISTRATION_ID, PARTICIPANT_ID));
     }
 
     @Test
     void shouldRejectInvalidRegistrationIdentifier() throws Exception {
-        mockMvc.perform(delete(CANCELLATION_ENDPOINT, EVENT_ID, "invalid-id"))
+        mockMvc.perform(delete(CANCELLATION_ENDPOINT, EVENT_ID, "invalid-id").with(actor))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
 
@@ -162,9 +176,9 @@ class RegistrationControllerTest {
     void shouldReturnNotFoundWhenCancellingRegistration(Reason reason, String title) throws Exception {
         doThrow(new RegistrationRejectedException(reason, title))
                 .when(cancelRegistrationUseCase)
-                .execute(new CancelRegistrationCommand(EVENT_ID, REGISTRATION_ID));
+                .execute(new CancelRegistrationCommand(EVENT_ID, REGISTRATION_ID, PARTICIPANT_ID));
 
-        mockMvc.perform(delete(CANCELLATION_ENDPOINT, EVENT_ID, REGISTRATION_ID))
+        mockMvc.perform(delete(CANCELLATION_ENDPOINT, EVENT_ID, REGISTRATION_ID).with(actor))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.title").value(title))
                 .andExpect(jsonPath("$.reason").value(reason.name()));
@@ -175,15 +189,18 @@ class RegistrationControllerTest {
         doThrow(new RegistrationRejectedException(
                         Reason.CANCELLATION_NOT_ALLOWED, "Registration cancellation is not allowed"))
                 .when(cancelRegistrationUseCase)
-                .execute(new CancelRegistrationCommand(EVENT_ID, REGISTRATION_ID));
+                .execute(new CancelRegistrationCommand(EVENT_ID, REGISTRATION_ID, PARTICIPANT_ID));
 
-        mockMvc.perform(delete(CANCELLATION_ENDPOINT, EVENT_ID, REGISTRATION_ID))
+        mockMvc.perform(delete(CANCELLATION_ENDPOINT, EVENT_ID, REGISTRATION_ID).with(actor))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.reason").value("CANCELLATION_NOT_ALLOWED"));
     }
 
     private MockHttpServletRequestBuilder validRequest() {
-        return post(ENDPOINT, EVENT_ID).contentType(MediaType.APPLICATION_JSON).content(REQUEST_BODY);
+        return post(ENDPOINT, EVENT_ID)
+                .with(actor)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(REQUEST_BODY);
     }
 }

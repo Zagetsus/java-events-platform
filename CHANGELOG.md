@@ -17,7 +17,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+> **Task 5.2 complete** — Manual Keycloak validation passed alongside the
+> existing baseline of 378 passing automated tests.
+
 ### Added
+
+- Optional HTTPS Keycloak realm, persistent local identities and Scalar S256 PKCE.
+- [Manual security walkthrough](docs/operations/identity-provider.md) and signed JWT regressions.
+- **Issuer compatibility** — access tokens must now carry the exact string `token_use=access`.
+
+- Delegated JWT authentication, endpoint roles and security Problem Details.
+- OpenAPI bearer documentation and HTTP tests with ephemeral signing keys.
+- Organizer and participant ownership checks using the validated JWT subject.
+- Signed HTTP tests covering identity mismatches, cross-event references, terminal records and automatic promotion.
+- ADR-0010 documents the trusted actor and ownership checks under the event lock.
 
 - ArchUnit tests for production layer boundaries and cross-module integration adapters.
 - JaCoCo HTML and XML reports through Gradle verification and `make coverage`.
@@ -25,6 +38,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Identity mismatches and non-owner event cancellations return 403. Missing and inaccessible participation records share the same 404 response.
+- Existing organizer and participant UUIDs must match trusted subjects. Legacy data is not remapped.
+- Application startup now requires trusted issuer and JWK set URLs. Automated tests supply their own trust configuration.
+- Anonymous health returns only overall status. Actuator info and metrics require OPERATOR.
 - Set the Phase 5 development version to `1.0.0-SNAPSHOT`.
 
 ## [0.2.0] - 2026-12-30

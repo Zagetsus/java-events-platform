@@ -29,7 +29,7 @@ public final class CreateEventService implements CreateEventUseCase {
         var now = clock.instant();
 
         var event = Event.create(
-                UUID.randomUUID(), command.organizerId(), command.title(), command.startsAt(), command.capacity(), now);
+                UUID.randomUUID(), command.actorId(), command.title(), command.startsAt(), command.capacity(), now);
 
         eventRepository.save(event);
 

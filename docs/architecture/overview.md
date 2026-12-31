@@ -111,6 +111,7 @@ transaction without triggering promotion.
 | [ADR-0007](ADR/0007-poll-transactional-outbox.md) | Polling outbox relay |
 | [ADR-0008](ADR/0008-adopt-transactional-inbox.md) | Transactional inbox |
 | [ADR-0009](ADR/0009-adopt-redis-for-event-query-caching.md) | Optional Redis event details cache |
+| [ADR-0010](ADR/0010-delegate-authentication-and-authorize-jwt-requests.md) | Delegated authentication and JWT authorization |
 
 ## Evolution Strategy
 

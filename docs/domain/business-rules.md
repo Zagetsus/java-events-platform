@@ -10,14 +10,32 @@ renumbered or reused.
 
 ## Implementation Status
 
-The rules described in this document reflect the domain behavior
-established through task 4.2C, except those explicitly marked as planned.
+Ownership uses the validated access token subject. See the
+[real-provider verification procedure](../operations/identity-provider.md).
+
+## Authenticated Actor
+
+HTTP adapters take the actor UUID from the validated JWT subject.
+The application receives that UUID explicitly in each mutation command.
+The required `organizerId` and `participantId` request fields must match
+the subject. A mismatch or an attempt to cancel another organizer's
+event returns HTTP 403.
+
+Registration cancellation and waitlist withdrawal first lock the event,
+then locate the record by ID and event and check the participant.
+Missing, cross-event and other participants' records share the same
+HTTP 404 response. Only an owner can reach terminal-state checks.
+Additional roles confer no ownership. A denial changes no business data
+and appends no outbox messages.
+
+Existing organizer and participant UUIDs must correspond to subjects of
+the trusted issuer. No automatic remapping occurs.
 
 ## Event Management
 
 | ID | Business Rule |
 |----|---------------|
-| BR-001 | Only the event organizer can manage their event. **Planned:** authorization is not yet enforced. |
+| BR-001 | An organizer creates events under their own identity. Only the stored organizer may cancel the event. |
 | BR-002 | An event must have a positive maximum capacity. |
 | BR-003 | At creation, the start time must be strictly in the future after truncation to microseconds. |
 | BR-004 | Only open events can accept new registrations, strictly before the event starts. |
@@ -31,7 +49,7 @@ established through task 4.2C, except those explicitly marked as planned.
 |----|---------------|
 | BR-006 | A participant cannot have more than one active registration for the same event. |
 | BR-007 | The number of confirmed registrations must never exceed the event capacity. |
-| BR-008 | A confirmed registration can be cancelled before the event starts. |
+| BR-008 | Only the registered participant can directly cancel their confirmed registration before the event starts. |
 | BR-009 | Cancelling a confirmed registration releases an occupied spot, which may be reassigned immediately through waitlist promotion. |
 | BR-019 | Direct registrations must not bypass participants already waiting for available capacity. |
 
@@ -42,7 +60,7 @@ established through task 4.2C, except those explicitly marked as planned.
 | BR-010 | Participants may explicitly join the waitlist of a full, open event strictly before it starts. Rejected registration requests do not automatically create waitlist entries. |
 | BR-011 | Waitlist entries follow deterministic first-in, first-out (FIFO) ordering based on a database-generated queue sequence. |
 | BR-012 | When a registration cancellation releases a spot in an open event before its start, the oldest eligible waiting participant is automatically promoted within the same transaction. |
-| BR-013 | Participants may withdraw only while their waitlist entry is in the WAITING state. |
+| BR-013 | Only the participant who owns a WAITING entry may withdraw it. |
 | BR-014 | A participant cannot simultaneously hold a confirmed registration and an active waitlist entry for the same event. |
 | BR-018 | A participant cannot have more than one active waitlist entry for the same event. |
 | BR-020 | Terminal waitlist entries cannot return to the WAITING state. Rejoining requires a new entry and is subject to current enrollment eligibility. |
@@ -139,10 +157,12 @@ Only WAITING entries participate in promotion selection.
 | FIFO ordering | Database-generated sequence and ordered selection |
 | Terminal waitlist states | Domain transitions and conditional persistence updates |
 | Atomic cancellation and promotion | Database transaction |
-| Organizer authorization | Planned application security enforcement |
+| Organizer ownership | Compare the actor with the locked event before cancellation and invalidation |
+| Participant ownership | Verify the actor on the event-scoped record before cancellation, promotion or withdrawal |
 
 ## Related Documentation
 
+- [ADR-0010 — Authentication and ownership](../architecture/ADR/0010-delegate-authentication-and-authorize-jwt-requests.md)
 - [Domain Glossary](glossary.md)
 - [Architecture Overview](../architecture/overview.md)
 - [ADR-0003 — Ensure Transactional Capacity Consistency](../architecture/ADR/0003-ensure-transactional-capacity-consistency.md)

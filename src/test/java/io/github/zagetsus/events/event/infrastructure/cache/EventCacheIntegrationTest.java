@@ -58,6 +58,7 @@ class EventCacheIntegrationTest {
     @MockitoSpyBean
     private EventQueryRepository repository;
 
+    private final UUID organizerId = UUID.randomUUID();
     private UUID id;
     private String key;
     private TransactionTemplate transaction;
@@ -66,8 +67,8 @@ class EventCacheIntegrationTest {
     void setUp() {
         transaction = new TransactionTemplate(manager);
         transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
-        id = create.execute(new CreateEventCommand(
-                UUID.randomUUID(), "Cache test", Instant.now().plusSeconds(3600), 3));
+        id = create.execute(
+                new CreateEventCommand(organizerId, "Cache test", Instant.now().plusSeconds(3600), 3));
         key = "events:details:v1:" + id;
     }
 
@@ -100,7 +101,7 @@ class EventCacheIntegrationTest {
         get.execute(id);
         var original = redis.opsForValue().get(key);
         transaction.executeWithoutResult(status -> {
-            cancel.execute(new CancelEventCommand(id));
+            cancel.execute(new CancelEventCommand(id, organizerId));
             assertEquals(EventStatus.CANCELLED, get.execute(id).status());
             assertEquals(original, redis.opsForValue().get(key));
             if (rollback) {
@@ -134,7 +135,7 @@ class EventCacheIntegrationTest {
         doThrow(unavailable).when(redis).opsForValue();
         doThrow(unavailable).when(redis).delete(key);
         assertEquals(EventStatus.OPEN, get.execute(id).status());
-        cancel.execute(new CancelEventCommand(id));
+        cancel.execute(new CancelEventCommand(id, organizerId));
         verify(redis).delete(key);
         assertEquals(EventStatus.CANCELLED, get.execute(id).status());
     }

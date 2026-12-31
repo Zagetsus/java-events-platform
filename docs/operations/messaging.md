@@ -30,8 +30,10 @@ make ps
 
 ## Local Activation
 
-Start the infrastructure above, wait for both services to become healthy
-and launch the application with the relay enabled.
+Start the infrastructure above and wait for PostgreSQL and Kafka to become healthy.
+Before any `make run` command, configure [the trusted issuer and its public keys](../../README.md#run-the-application)
+using `JWT_ISSUER_URI` and `JWT_JWK_SET_URI`. These settings apply even when
+only one messaging component is enabled.
 
 ```bash
 OUTBOX_PUBLISHER_ENABLED=true make run
@@ -44,7 +46,7 @@ auto-creation stays disabled. If topic setup fails during an outage,
 verify the topic after recovery and restart the application if needed.
 Use the broker inspection commands below to confirm the topic exists.
 
-Create a new event through the REST API and check its outbox row.
+Create an event through the REST API with an `ORGANIZER` bearer token and check its outbox row.
 Enabling the relay also drains eligible historical rows. To pause polling,
 restart with `OUTBOX_PUBLISHER_ENABLED=false`. In-flight sends may still
 complete during shutdown.
