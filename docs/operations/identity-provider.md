@@ -67,7 +67,9 @@ with the options scoped to the application JVM.
    Existing business UUIDs are never remapped.
 4. With API docs enabled, open http://localhost:8080/docs. Select
    **localKeycloak**, client `events-scalar`, scope `openid`, no secret,
-   Authorization Code and PKCE SHA-256. Allow the login popup. The only
+   Authorization Code and PKCE SHA-256. **Select the `openid` scope to
+   obtain an ID token.** If you omitted it, select it and sign in again.
+   Allow the login popup. The only
    redirect is `http://localhost:8080/docs` and the only web origin is
    `http://localhost:8080`. Use separate browser containers or profiles
    to isolate SSO sessions. Reauthenticate after expiration or role changes.
@@ -82,6 +84,15 @@ flows are disabled. The API validates issuer, signature, audience, purpose,
 UUID subject and timestamps independently of the client.
 
 ## Manual security E2E
+
+**Task 5.2C passed with local Keycloak.** The manual run confirmed Scalar
+sign-in and event creation, rejection of cross-user operations and identity
+mismatches, registration, waitlist enrollment, automatic promotion and
+event cancellation. The completed workflow produced **six inbox records
+and five notifications**. Event creation is recorded in the inbox without
+generating a notification.
+
+### Reproduce the workflow
 
 Use a fresh event. Paths below are relative to http://localhost:8080.
 For operations outside Scalar use this Bash helper with a hidden prompt.
@@ -127,11 +138,22 @@ SELECT participant_id, status FROM waitlist_entries WHERE event_id = '<eventId>'
 SELECT event_type FROM outbox_messages WHERE event_id = '<eventId>' ORDER BY outbox_sequence;
 ```
 
-Run `check_status /actuator/metrics` with the operator access token (**200**),
-A's access token (**403**) and the operator's fresh **id_token** from the
-same openid exchange (**401**). Record only statuses and outcomes. This
-walkthrough requires real Keycloak sessions. Gradle and CI use ephemeral
-keys and a mock JWKS endpoint.
+### Metrics access
+
+Run `curl -i http://localhost:8080/actuator/metrics` anonymously, then
+use `check_status /actuator/metrics` for each authenticated check.
+Use the operator's access and ID tokens from the same `openid` exchange.
+
+| Request | Observed HTTP status |
+|---|---|
+| Anonymous | 401 |
+| Organizer access token | 403 |
+| Operator access token | 200 |
+| Operator ID token | 401 |
+
+Record only statuses and outcomes. This manual walkthrough is separate
+from the 378 passing automated tests. Gradle and CI use ephemeral keys
+and a mock JWKS endpoint.
 
 ## Lifecycle and troubleshooting
 

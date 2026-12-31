@@ -42,8 +42,7 @@ cannot establish the caller's identity.
   <p>The validated subject is the actor identity. The application owns business authorization.</p>
 </div>
 
-> **Task 5.2 remains open.** [Local Keycloak](../../operations/identity-provider.md)
-> provides interactive validation. The manual security run remains pending.
+> **Task 5.2 complete.** [Manual security E2E with local Keycloak](../../operations/identity-provider.md#manual-security-e2e) passed.
 > Automated tests use ephemeral signing keys.
 
 ### Trust Boundary

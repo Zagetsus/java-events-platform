@@ -47,9 +47,9 @@ concrete architectural requirements.
 
 ## Current Status
 
-> **Security milestone in progress** — JWT roles and resource ownership
-> are enforced. [Local Keycloak and the security walkthrough](docs/operations/identity-provider.md)
-> are available. Real-provider validation remains pending.
+> **Task 5.2 complete** — [Manual security E2E with local Keycloak](docs/operations/identity-provider.md#manual-security-e2e)
+> passed for Scalar sign-in, resource ownership, participation and metrics access.
+> The verified automated baseline remains **378 passing tests**.
 
 Phase 5 — Production Readiness is in progress. The development target is
 `1.0.0-SNAPSHOT`. The latest release is [v0.2.0](CHANGELOG.md#020---2026-12-30).
@@ -432,7 +432,7 @@ available reports even when a later task could not run.
 The platform is under active development and is not yet intended
 for production deployment.
 
-Identity provider integration, external notification delivery, distributed tracing,
+Production identity provider provisioning, external notification delivery, distributed tracing,
 centralized monitoring and production deployment workflows are not yet
 fully implemented.
 

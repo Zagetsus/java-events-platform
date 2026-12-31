@@ -17,7 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-> **Security milestone open** — Real-provider security validation remains pending.
+> **Task 5.2 complete** — Manual Keycloak validation passed alongside the
+> existing baseline of 378 passing automated tests.
 
 ### Added
 
