@@ -1,12 +1,16 @@
 <component name="ProjectRunConfigurationManager">
   <configuration default="false" name="Java Events Platform" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
     <envs>
-      <env name="OUTBOX_PUBLISHER_ENABLED" value="true" />
-      <env name="NOTIFICATIONS_ENABLED" value="true" />
       <env name="EVENT_CACHE_ENABLED" value="true" />
+      <env name="NOTIFICATIONS_ENABLED" value="true" />
+      <env name="OUTBOX_PUBLISHER_ENABLED" value="true" />
+      <env name="JWT_ISSUER_URI" value="https://localhost:8443/realms/java-events" />
+      <env name="JWT_JWK_SET_URI" value="https://localhost:8443/realms/java-events/protocol/openid-connect/certs" />
     </envs>
     <module name="java-events-platform.main" />
     <option name="SPRING_BOOT_MAIN_CLASS" value="io.github.zagetsus.events.JavaEventsPlatformApplication" />
+    <option name="VM_PARAMETERS" value="-Djavax.net.ssl.trustStore=.keycloak/truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12" />
+    <option name="WORKING_DIRECTORY" value="file://$PROJECT_DIR$" />
     <method v="2">
       <option name="Make" enabled="true" />
     </method>
