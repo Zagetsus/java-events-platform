@@ -7,9 +7,13 @@ import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.responses.ApiResponse;
+import io.swagger.v3.oas.models.security.OAuthFlow;
+import io.swagger.v3.oas.models.security.OAuthFlows;
+import io.swagger.v3.oas.models.security.Scopes;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -17,16 +21,18 @@ import org.springframework.context.annotation.Configuration;
 public class OpenApiConfiguration {
 
     @Bean
-    public OpenAPI javaEventsPlatformOpenAPI() {
+    public OpenAPI javaEventsPlatformOpenAPI(
+            @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuer) {
         var bearer = new SecurityScheme()
                 .type(SecurityScheme.Type.HTTP)
                 .scheme("bearer")
                 .bearerFormat("JWT")
                 .description("""
                         RS256 access token from the trusted issuer. Requires audience java-events-platform,
-                        a UUID subject and expiration. The optional roles array grants operation-specific access.
+                        token_use=access, a UUID subject and expiration. ID tokens are rejected.
+                        The optional roles array grants operation-specific access.
                         """);
-        return new OpenAPI()
+        var api = new OpenAPI()
                 .components(new Components().addSecuritySchemes("bearerAuth", bearer))
                 .addSecurityItem(new SecurityRequirement().addList("bearerAuth"))
                 .info(new Info().title("Java Events Platform").version("v1").description("""
@@ -42,6 +48,24 @@ public class OpenApiConfiguration {
 
                                 Developed by THE WOLF.
                                 """));
+        if ("https://localhost:8443/realms/java-events".equals(issuer)) {
+            var oidc = issuer + "/protocol/openid-connect";
+            var flow = new OAuthFlow()
+                    .authorizationUrl(oidc + "/auth")
+                    .tokenUrl(oidc + "/token")
+                    .scopes(new Scopes().addString("openid", "OpenID Connect"));
+            flow.addExtension("x-usePkce", "SHA-256");
+            flow.addExtension("x-scalar-client-id", "events-scalar");
+            flow.addExtension("x-scalar-redirect-uri", "http://localhost:8080/docs");
+            api.getComponents()
+                    .addSecuritySchemes(
+                            "localKeycloak",
+                            new SecurityScheme()
+                                    .type(SecurityScheme.Type.OAUTH2)
+                                    .flows(new OAuthFlows().authorizationCode(flow)));
+            api.addSecurityItem(new SecurityRequirement().addList("localKeycloak", "openid"));
+        }
+        return api;
     }
 
     @Bean

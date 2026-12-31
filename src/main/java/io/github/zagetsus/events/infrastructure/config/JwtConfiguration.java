@@ -59,6 +59,7 @@ public class JwtConfiguration {
         decoder.setJwtValidator(JwtValidators.createDefaultWithValidators(
                 new JwtIssuerValidator(issuer),
                 new JwtAudienceValidator("java-events-platform"),
+                new JwtClaimValidator<Object>("token_use", "access"::equals),
                 timestamps,
                 jwt -> jwt.hasClaim(JwtClaimNames.IAT) ? issuedAt.validate(jwt) : OAuth2TokenValidatorResult.success(),
                 new JwtClaimValidator<String>(

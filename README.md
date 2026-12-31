@@ -48,8 +48,8 @@ concrete architectural requirements.
 ## Current Status
 
 > **Security milestone in progress** — JWT roles and resource ownership
-> are enforced locally. Task 5.2C still requires identity provider
-> integration and end-to-end security validation.
+> are enforced. [Local Keycloak and the security walkthrough](docs/operations/identity-provider.md)
+> are available. Real-provider validation remains pending.
 
 Phase 5 — Production Readiness is in progress. The development target is
 `1.0.0-SNAPSHOT`. The latest release is [v0.2.0](CHANGELOG.md#020---2026-12-30).
@@ -202,6 +202,11 @@ make up
 ### Run the Application
 
 Configure the trusted identity provider before starting the service.
+For optional local HTTPS identity, run `make idp-up` and follow the
+[Keycloak setup](docs/operations/identity-provider.md) for browser trust,
+IntelliJ, users and Scalar Authorization Code with S256 PKCE.
+`make up` and CI remain independent of Keycloak.
+
 Replace the example URLs with the exact issuer and its HTTPS public
 signing-key endpoint. Missing trust configuration prevents startup.
 
@@ -238,6 +243,7 @@ See [ADR-0009](docs/architecture/ADR/0009-adopt-redis-for-event-query-caching.md
 
 Obtain an RS256 access token from the configured issuer. Send it in the
 `Authorization: Bearer <token>` header or use Scalar's bearer authentication.
+Only `token_use=access` is accepted. ID tokens are rejected.
 The audience must include `java-events-platform`. The validated UUID `sub`
 identifies the actor. Expiration is mandatory. The service checks `nbf` and
 `iat` when present, with zero clock skew.

@@ -17,9 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-> **Security milestone open** — Identity provider integration and end-to-end security validation remain in Task 5.2C.
+> **Security milestone open** — Real-provider security validation remains pending.
 
 ### Added
+
+- Optional HTTPS Keycloak realm, persistent local identities and Scalar S256 PKCE.
+- [Manual security walkthrough](docs/operations/identity-provider.md) and signed JWT regressions.
+- **Issuer compatibility** — access tokens must now carry the exact string `token_use=access`.
 
 - Delegated JWT authentication, endpoint roles and security Problem Details.
 - OpenAPI bearer documentation and HTTP tests with ephemeral signing keys.

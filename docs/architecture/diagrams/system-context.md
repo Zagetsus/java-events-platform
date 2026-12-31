@@ -13,6 +13,8 @@ flowchart LR
     USER["Participant / Organizer"] -->|Bearer JWT| API
     DEV["Developer / Operator"] --> DOCS
     DEV --> ACT
+    DOCS -->|Local authorization code + S256 PKCE| IDP["Trusted issuer · local Keycloak"]
+    API -->|HTTPS signing key lookup| IDP
 
     subgraph APP["Java Events Platform"]
         DOCS["Scalar / OpenAPI"] --> API["REST API"]
@@ -43,7 +45,7 @@ flowchart LR
 
 Spring Security checks the token and endpoint role. Application services
 verify the owner under the event lock before cancellation or withdrawal.
-Task 5.2C will validate these workflows with the identity provider.
+Only access tokens with `token_use=access` qualify. See the [security walkthrough](../../operations/identity-provider.md).
 
 ## Planned Evolution
 

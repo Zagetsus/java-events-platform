@@ -10,8 +10,8 @@ renumbered or reused.
 
 ## Implementation Status
 
-These rules include Task 5.2B. Identity provider integration and security
-validation with that provider remain in Task 5.2C.
+Ownership uses the validated access token subject. See the
+[real-provider verification procedure](../operations/identity-provider.md).
 
 ## Authenticated Actor
 

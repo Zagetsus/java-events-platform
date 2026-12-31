@@ -17,6 +17,7 @@ help:
 	@echo "make down     Stop infrastructure"
 	@echo "make ps       List containers"
 	@echo "make db       Open PostgreSQL console"
+	@echo "make idp-setup / idp-up / idp-down / idp-ps   Optional local Keycloak"
 
 run:
 	./gradlew bootRun
@@ -54,3 +55,18 @@ ps:
 
 db:
 	docker compose exec postgres psql -U events -d events
+
+.PHONY: idp-setup idp-up idp-down idp-ps
+IDP_COMPOSE = docker compose -f compose.keycloak.yaml
+
+idp-setup:
+	sh config/keycloak/setup.sh
+
+idp-up: idp-setup
+	$(IDP_COMPOSE) up -d
+
+idp-down:
+	$(IDP_COMPOSE) down
+
+idp-ps:
+	$(IDP_COMPOSE) ps

@@ -59,6 +59,10 @@ class AuthenticationIntegrationTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
+                "missing-token-use",
+                "id-token",
+                "wrong-token-use",
+                "array-token-use",
                 "expired",
                 "missing-exp",
                 "future-nbf",
@@ -75,6 +79,10 @@ class AuthenticationIntegrationTest {
         var claims = tokens.claims(actor);
         var now = Instant.now();
         switch (scenario) {
+            case "missing-token-use" -> claims.claim("token_use", null);
+            case "id-token" -> claims.claim("token_use", "id").claim("typ", "ID");
+            case "wrong-token-use" -> claims.claim("token_use", "ACCESS");
+            case "array-token-use" -> claims.claim("token_use", List.of("access"));
             case "expired" -> claims.expirationTime(Date.from(now.minusSeconds(5)));
             case "missing-exp" -> claims.expirationTime(null);
             case "future-nbf" -> claims.notBeforeTime(Date.from(now.plusSeconds(30)));

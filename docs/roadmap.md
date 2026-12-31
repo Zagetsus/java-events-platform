@@ -81,7 +81,7 @@
 - [ ] 5.2 — Authentication and resource authorization
   - [x] 5.2A — [JWT authentication and endpoint roles](architecture/ADR/0010-delegate-authentication-and-authorize-jwt-requests.md).
   - [x] 5.2B — Bind operations to the authenticated subject and enforce [resource ownership](../README.md#resource-ownership)
-  - [ ] 5.2C — Integrate the identity provider and validate security end to end
+  - [ ] 5.2C — [Local Keycloak integration](operations/identity-provider.md) implemented, manual security E2E pending
 - [ ] Introduce distributed tracing
 - [ ] Establish metrics collection and centralized logging
 - [ ] Configure monitoring dashboards and alerting

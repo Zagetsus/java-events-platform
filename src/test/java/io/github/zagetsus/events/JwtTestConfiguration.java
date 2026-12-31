@@ -54,6 +54,7 @@ public class JwtTestConfiguration {
         public JWTClaimsSet.Builder claims(UUID subject) {
             return new JWTClaimsSet.Builder()
                     .issuer(ISSUER)
+                    .claim("token_use", "access")
                     .audience("java-events-platform")
                     .subject(subject.toString())
                     .expirationTime(Date.from(Instant.now().plusSeconds(600)));

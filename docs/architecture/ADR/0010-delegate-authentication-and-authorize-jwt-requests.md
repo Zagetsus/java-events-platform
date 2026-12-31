@@ -42,8 +42,9 @@ cannot establish the caller's identity.
   <p>The validated subject is the actor identity. The application owns business authorization.</p>
 </div>
 
-> **Task 5.2 remains open.** Task 5.2C covers identity provider integration
-> and end-to-end security validation. Local tests use ephemeral signing keys.
+> **Task 5.2 remains open.** [Local Keycloak](../../operations/identity-provider.md)
+> provides interactive validation. The manual security run remains pending.
+> Automated tests use ephemeral signing keys.
 
 ### Trust Boundary
 
@@ -59,10 +60,17 @@ Neither location comes from an incoming token. Missing or invalid configuration
 prevents startup. Nimbus verifies RS256 signatures against the configured
 public keys. Without a usable trusted key the request cannot authenticate.
 
+Local development uses a public Scalar client with Authorization Code
+and S256 PKCE. The realm maps the API audience, roles and token purpose
+only into access tokens. Production operators must provision their own
+trusted issuer and equivalent mappings. The API never accepts an ID token
+as proof of API authorization.
+
 ### Access Token Contract
 
 | Field | Validation |
 |-------|------------|
+| `token_use` | Required string `access`, case-sensitive |
 | `iss` | Exact configured issuer |
 | `aud` | Must include `java-events-platform` |
 | `sub` | Required UUID in 8-4-4-4-12 hexadecimal form, used as the trusted actor ID |

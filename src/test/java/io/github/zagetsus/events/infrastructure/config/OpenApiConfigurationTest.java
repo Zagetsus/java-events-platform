@@ -2,6 +2,7 @@ package io.github.zagetsus.events.infrastructure.config;
 
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -23,6 +24,22 @@ class OpenApiConfigurationTest {
     private MockMvc mockMvc;
 
     @Test
+    void shouldDescribeLocalAuthorizationCodeFlowWithPkce() {
+        var issuer = "https://localhost:8443/realms/java-events";
+        var api = new OpenApiConfiguration().javaEventsPlatformOpenAPI(issuer);
+        var flow = api.getComponents()
+                .getSecuritySchemes()
+                .get("localKeycloak")
+                .getFlows()
+                .getAuthorizationCode();
+        assertEquals(issuer + "/protocol/openid-connect/auth", flow.getAuthorizationUrl());
+        assertEquals(issuer + "/protocol/openid-connect/token", flow.getTokenUrl());
+        assertEquals("SHA-256", flow.getExtensions().get("x-usePkce"));
+        assertEquals("events-scalar", flow.getExtensions().get("x-scalar-client-id"));
+        assertEquals("http://localhost:8080/docs", flow.getExtensions().get("x-scalar-redirect-uri"));
+    }
+
+    @Test
     void shouldExposeOpenApiDocumentation() throws Exception {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
@@ -30,6 +47,8 @@ class OpenApiConfigurationTest {
                 .andExpect(jsonPath("$.openapi").exists())
                 .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme")
                         .value("bearer"))
+                .andExpect(
+                        jsonPath("$.components.securitySchemes.localKeycloak").doesNotExist())
                 .andExpect(jsonPath("$.security[0].bearerAuth").isArray())
                 .andExpect(jsonPath("$.info.title").value("Java Events Platform"))
                 .andExpect(jsonPath("$.info.version").value("v1"));
