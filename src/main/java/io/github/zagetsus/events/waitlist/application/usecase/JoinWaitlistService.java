@@ -33,7 +33,7 @@ public class JoinWaitlistService implements JoinWaitlistUseCase {
 
     @Override
     public UUID execute(JoinWaitlistCommand command) {
-        if (command == null || command.eventId() == null || command.participantId() == null) {
+        if (command == null || command.eventId() == null || command.actorId() == null) {
 
             throw new InvalidWaitlistEntryException("Event and participant identifiers are required");
         }
@@ -52,13 +52,13 @@ public class JoinWaitlistService implements JoinWaitlistUseCase {
             throw new WaitlistRejectedException(Reason.EVENT_ALREADY_STARTED, "Event has already started");
         }
 
-        if (participationRepository.existsConfirmedRegistration(event.id(), command.participantId())) {
+        if (participationRepository.existsConfirmedRegistration(event.id(), command.actorId())) {
 
             throw new WaitlistRejectedException(
                     Reason.DUPLICATE_REGISTRATION, "Participant already has a confirmed registration");
         }
 
-        if (waitlistRepository.existsWaitingEntry(event.id(), command.participantId())) {
+        if (waitlistRepository.existsWaitingEntry(event.id(), command.actorId())) {
 
             throw new WaitlistRejectedException(
                     Reason.DUPLICATE_WAITLIST_ENTRY, "Participant already has an active waitlist entry");
@@ -69,7 +69,7 @@ public class JoinWaitlistService implements JoinWaitlistUseCase {
             throw new WaitlistRejectedException(Reason.CAPACITY_AVAILABLE, "Event still has available capacity");
         }
 
-        var entry = WaitlistEntry.join(event.id(), command.participantId(), now);
+        var entry = WaitlistEntry.join(event.id(), command.actorId(), now);
 
         waitlistRepository.save(entry);
 

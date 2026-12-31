@@ -4,6 +4,7 @@ public class EventCancellationRejectedException extends RuntimeException {
 
     public enum Reason {
         EVENT_NOT_FOUND,
+        NOT_OWNER,
         CANCELLATION_NOT_ALLOWED
     }
 

@@ -43,6 +43,7 @@ public class WithdrawWaitlistService implements WithdrawWaitlistUseCase {
 
         var entry = waitlistRepository
                 .findByIdAndEventId(command.waitlistEntryId(), event.id())
+                .filter(candidate -> candidate.participantId().equals(command.actorId()))
                 .orElseThrow(() -> new WaitlistRejectedException(
                         Reason.WAITLIST_ENTRY_NOT_FOUND, "Waitlist entry not found: " + command.waitlistEntryId()));
 

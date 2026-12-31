@@ -47,9 +47,9 @@ concrete architectural requirements.
 
 ## Current Status
 
-> **Task 5.2A is an intermediate security change. Do not merge or deploy
-> separately from Task 5.2B.** Roles restrict operations. Ownership checks
-> for individual resources are still pending.
+> **Security milestone in progress** — JWT roles and resource ownership
+> are enforced locally. Task 5.2C still requires identity provider
+> integration and end-to-end security validation.
 
 Phase 5 — Production Readiness is in progress. The development target is
 `1.0.0-SNAPSHOT`. The latest release is [v0.2.0](CHANGELOG.md#020---2026-12-30).
@@ -250,14 +250,32 @@ See [ADR-0010](docs/architecture/ADR/0010-delegate-authentication-and-authorize-
 | Access | Operations |
 |--------|------------|
 | Authenticated | Retrieve event details |
-| `ORGANIZER` | Create and cancel events |
-| `PARTICIPANT` | Register, cancel registrations, join and withdraw from waitlists |
+| `ORGANIZER` | Create events and cancel owned events |
+| `PARTICIPANT` | Register, join waitlists and cancel or withdraw own participation |
 | `OPERATOR` | Read Actuator info, metrics and individual metric measurements |
 | Anonymous | Basic health and enabled development documentation |
 
-Missing or invalid credentials produce HTTP 401. Insufficient permissions
-produce HTTP 403. Both return `application/problem+json`. Other routes
-are denied by default. The service has no login or token endpoint.
+### Resource Ownership
+
+Use the UUID from the validated token's `sub` for `organizerId` when creating
+an event and for `participantId` when registering or joining a waitlist.
+Both request fields remain required on their respective endpoints.
+Additional roles never override ownership.
+
+| HTTP status | Meaning |
+|-------------|---------|
+| 401 | Missing or invalid bearer credentials |
+| 403 | Missing role, body identity mismatch or cancellation by another organizer |
+| 404 | Event missing, or a registration or waitlist entry is missing, belongs to another event or belongs to another participant |
+| 409 | An authorized owner attempted a disallowed state transition |
+
+These errors use `application/problem+json`. Ownership is checked before
+terminal state, including for cancelled registrations and promoted entries.
+Other routes are denied by default. The service has no login or token endpoint.
+
+**Existing data** — Stored organizer and participant UUIDs must correspond to
+trusted identity provider subjects. The platform does not remap legacy IDs.
+Check those associations before enabling access to existing records.
 
 ### API Documentation
 
@@ -408,7 +426,7 @@ available reports even when a later task could not run.
 The platform is under active development and is not yet intended
 for production deployment.
 
-Resource ownership checks, external notification delivery, distributed tracing,
+Identity provider integration, external notification delivery, distributed tracing,
 centralized monitoring and production deployment workflows are not yet
 fully implemented.
 

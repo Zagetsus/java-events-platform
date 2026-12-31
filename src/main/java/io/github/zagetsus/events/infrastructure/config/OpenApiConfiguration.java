@@ -37,7 +37,8 @@ public class OpenApiConfiguration {
                                 Send a trusted bearer JWT. Any authenticated user can read event details.
                                 ORGANIZER can create and cancel events. PARTICIPANT can register, cancel registrations,
                                 join waitlists and withdraw. OPERATOR grants access to metrics and info.
-                                Ownership checks are pending. Do not merge or deploy separately from Task 5.2B.
+                                Body identities must match the JWT subject. Only the organizer can cancel an event.
+                                Participant records outside the caller's event and identity return 404.
 
                                 Developed by THE WOLF.
                                 """));
@@ -49,7 +50,7 @@ public class OpenApiConfiguration {
                 .values()
                 .forEach(path -> path.readOperations().forEach(operation -> {
                     operation.getResponses().addApiResponse("401", problem("Missing or invalid bearer token"));
-                    operation.getResponses().addApiResponse("403", problem("Insufficient permissions"));
+                    operation.getResponses().addApiResponse("403", problem("Insufficient role or ownership"));
                 }));
     }
 

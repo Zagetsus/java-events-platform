@@ -10,13 +10,13 @@ use the API documentation and management endpoints.
 
 ```mermaid
 flowchart LR
-    USER["Participant / Organizer"] -->|HTTP / JSON| API
+    USER["Participant / Organizer"] -->|Bearer JWT| API
     DEV["Developer / Operator"] --> DOCS
     DEV --> ACT
 
     subgraph APP["Java Events Platform"]
         DOCS["Scalar / OpenAPI"] --> API["REST API"]
-        API --> CFG["Use Case Configuration"]
+        API -->|Validated actor UUID on writes| CFG["Use Case Configuration"]
         CFG --> CORE["Business Modules"]
         CORE --> JDBC["JDBC Adapters"]
         CFG --> OBS["Business Observability"]
@@ -41,8 +41,9 @@ flowchart LR
     class JDBC,PG,ACT,OBS,DOCS,CFG infra
 ```
 
-Organizer authorization is planned and is not currently enforced
-by the application.
+Spring Security checks the token and endpoint role. Application services
+verify the owner under the event lock before cancellation or withdrawal.
+Task 5.2C will validate these workflows with the identity provider.
 
 ## Planned Evolution
 

@@ -41,6 +41,10 @@ public class CancelEventService implements CancelEventUseCase {
                 .orElseThrow(() -> new EventCancellationRejectedException(
                         Reason.EVENT_NOT_FOUND, "Event not found: " + command.eventId()));
 
+        if (!event.getOrganizerId().equals(command.actorId())) {
+            throw new EventCancellationRejectedException(Reason.NOT_OWNER, "Access denied.");
+        }
+
         try {
             event.cancel();
 

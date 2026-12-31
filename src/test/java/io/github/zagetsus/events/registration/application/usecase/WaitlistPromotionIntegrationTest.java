@@ -95,7 +95,8 @@ class WaitlistPromotionIntegrationTest {
 
         var secondEntryId = joinWaitlistUseCase.execute(new JoinWaitlistCommand(eventId, secondWaitingParticipant));
 
-        cancelRegistrationUseCase.execute(new CancelRegistrationCommand(eventId, registrationId));
+        cancelRegistrationUseCase.execute(
+                new CancelRegistrationCommand(eventId, registrationId, registeredParticipant));
 
         assertFalse(registrationRepository.existsConfirmedRegistration(eventId, registeredParticipant));
 

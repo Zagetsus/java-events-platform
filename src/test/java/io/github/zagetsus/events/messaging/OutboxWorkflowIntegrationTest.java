@@ -209,7 +209,7 @@ class OutboxWorkflowIntegrationTest {
                 .getLast();
         assertEquals(payload, joined.payload());
 
-        withdrawWaitlist.execute(new WithdrawWaitlistCommand(eventId, entryId));
+        withdrawWaitlist.execute(new WithdrawWaitlistCommand(eventId, entryId, waitingParticipantId));
         var withdrawn = assertMessages(
                         "event.created", "registration.confirmed", "waitlist.joined", "waitlist.withdrawn")
                 .getLast();
@@ -250,7 +250,7 @@ class OutboxWorkflowIntegrationTest {
         var registrationId = register();
         var entryId = join();
 
-        cancelEvent.execute(new CancelEventCommand(eventId));
+        cancelEvent.execute(new CancelEventCommand(eventId, organizerId));
 
         assertEquals("CANCELLED", registrationStatus(registrationId));
         assertEquals("INVALIDATED", waitlistStatus(entryId));
@@ -292,14 +292,15 @@ class OutboxWorkflowIntegrationTest {
         assertEquals(before, messages());
 
         var entryId = join();
-        cancelEvent.execute(new CancelEventCommand(eventId));
+        cancelEvent.execute(new CancelEventCommand(eventId, organizerId));
         var afterCancellation = messages();
         assertThrows(RegistrationRejectedException.class, () -> cancel(registrationId));
         assertThrows(
                 WaitlistRejectedException.class,
-                () -> withdrawWaitlist.execute(new WithdrawWaitlistCommand(eventId, entryId)));
+                () -> withdrawWaitlist.execute(new WithdrawWaitlistCommand(eventId, entryId, waitingParticipantId)));
         assertThrows(
-                EventCancellationRejectedException.class, () -> cancelEvent.execute(new CancelEventCommand(eventId)));
+                EventCancellationRejectedException.class,
+                () -> cancelEvent.execute(new CancelEventCommand(eventId, organizerId)));
         assertEquals(afterCancellation, messages());
     }
 
@@ -348,7 +349,8 @@ class OutboxWorkflowIntegrationTest {
             assertEquals("INVALIDATED", waitlistStatus(entryId));
         });
 
-        assertThrows(DuplicateKeyException.class, () -> cancelEvent.execute(new CancelEventCommand(eventId)));
+        assertThrows(
+                DuplicateKeyException.class, () -> cancelEvent.execute(new CancelEventCommand(eventId, organizerId)));
 
         assertEquals("OPEN", eventStatus());
         assertEquals("CONFIRMED", registrationStatus(registrationId));
@@ -409,7 +411,7 @@ class OutboxWorkflowIntegrationTest {
     }
 
     private void cancel(UUID registrationId) {
-        cancelRegistration.execute(new CancelRegistrationCommand(eventId, registrationId));
+        cancelRegistration.execute(new CancelRegistrationCommand(eventId, registrationId, participantId));
     }
 
     private UUID confirmedRegistration(UUID participant) {

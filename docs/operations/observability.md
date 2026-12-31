@@ -105,7 +105,7 @@ Metric: `events.event.cancellation.duration`
 |-----------|--------|
 | `operation` | `cancel` |
 | `outcome` | `success`, `rejected`, `error` |
-| `reason` | `none`, `event_not_found`, `cancellation_not_allowed`, `invalid_event`, `internal_error` |
+| `reason` | `none`, `event_not_found`, `not_owner`, `cancellation_not_allowed`, `invalid_event`, `internal_error` |
 
 ## Messaging Metrics
 
@@ -407,7 +407,10 @@ PostgreSQL and Kafka integration tests.
 | DistributedWorkflowE2ETest | Scheduled gauges and bounded metric dimensions |
 | ObservabilityConfigurationTest | Actuator endpoint exposure |
 
-For manual validation in Scalar, use a token with ORGANIZER and PARTICIPANT roles. Use OPERATOR for metrics.
+For manual validation in Scalar, use an ORGANIZER token and separate
+PARTICIPANT tokens for the two participants. Match request IDs to each
+token's subject. Switch back to the registration owner to cancel the
+registration and the event owner to cancel the event. Use OPERATOR for metrics.
 
 1. Create an event with capacity for one participant.
 2. Register the first participant.

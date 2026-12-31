@@ -42,6 +42,7 @@ class OpenApiConfigurationTest {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath(operation + ".summary").value("Create an event"))
+                .andExpect(jsonPath(operation + ".description").value(containsString("JWT subject")))
                 .andExpect(jsonPath(operation + ".responses['401'].content['application/problem+json']")
                         .exists())
                 .andExpect(jsonPath(operation + ".responses['403'].content['application/problem+json']")
@@ -121,6 +122,7 @@ class OpenApiConfigurationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath(operation + ".responses['204']").exists())
                 .andExpect(jsonPath(operation + ".responses['400']").exists())
+                .andExpect(jsonPath(operation + ".description").value(containsString("cross-event")))
                 .andExpect(jsonPath(operation + ".responses['404']").exists())
                 .andExpect(jsonPath(operation + ".responses['409']").exists());
     }
@@ -159,6 +161,7 @@ class OpenApiConfigurationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath(operation + ".responses['204']").exists())
                 .andExpect(jsonPath(operation + ".responses['400']").exists())
+                .andExpect(jsonPath(operation + ".description").value(containsString("cross-event")))
                 .andExpect(jsonPath(operation + ".responses['404']").exists())
                 .andExpect(jsonPath(operation + ".responses['409']").exists());
     }

@@ -147,7 +147,7 @@ class RegistrationIntegrationTest {
 
         var registrationId = registerParticipantUseCase.execute(new RegisterParticipantCommand(eventId, participantId));
 
-        cancelRegistrationUseCase.execute(new CancelRegistrationCommand(eventId, registrationId));
+        cancelRegistrationUseCase.execute(new CancelRegistrationCommand(eventId, registrationId, participantId));
 
         assertEquals(0L, registrationRepository.countConfirmedRegistrations(eventId));
 
@@ -169,12 +169,13 @@ class RegistrationIntegrationTest {
         var eventId = persistEvent(1);
         var anotherEventId = persistEvent(1);
 
-        var registrationId =
-                registerParticipantUseCase.execute(new RegisterParticipantCommand(eventId, UUID.randomUUID()));
+        var participantId = UUID.randomUUID();
+        var registrationId = registerParticipantUseCase.execute(new RegisterParticipantCommand(eventId, participantId));
 
         var exception = assertThrows(
                 RegistrationRejectedException.class,
-                () -> cancelRegistrationUseCase.execute(new CancelRegistrationCommand(anotherEventId, registrationId)));
+                () -> cancelRegistrationUseCase.execute(
+                        new CancelRegistrationCommand(anotherEventId, registrationId, participantId)));
 
         assertEquals(Reason.REGISTRATION_NOT_FOUND, exception.getReason());
         assertEquals(1L, registrationRepository.countConfirmedRegistrations(eventId));
@@ -186,10 +187,10 @@ class RegistrationIntegrationTest {
 
         var eventId = persistEvent(1);
 
-        var registrationId =
-                registerParticipantUseCase.execute(new RegisterParticipantCommand(eventId, UUID.randomUUID()));
+        var participantId = UUID.randomUUID();
+        var registrationId = registerParticipantUseCase.execute(new RegisterParticipantCommand(eventId, participantId));
 
-        var commands = Collections.nCopies(2, new CancelRegistrationCommand(eventId, registrationId));
+        var commands = Collections.nCopies(2, new CancelRegistrationCommand(eventId, registrationId, participantId));
 
         var results = executeConcurrently(commands, cancelRegistrationUseCase::execute);
 
@@ -230,7 +231,7 @@ class RegistrationIntegrationTest {
 
         assertThrows(RegistrationRejectedException.class, () -> registerParticipantUseCase.execute(command));
 
-        cancelRegistrationUseCase.execute(new CancelRegistrationCommand(eventId, registrationId));
+        cancelRegistrationUseCase.execute(new CancelRegistrationCommand(eventId, registrationId, participantId));
 
         assertEquals(
                 confirmedBefore + 1,

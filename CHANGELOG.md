@@ -17,13 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-> **Release constraint** — Do not merge or deploy Task 5.2A separately from Task 5.2B.
+> **Security milestone open** — Identity provider integration and end-to-end security validation remain in Task 5.2C.
 
 ### Added
 
 - Delegated JWT authentication, endpoint roles and security Problem Details.
 - OpenAPI bearer documentation and HTTP tests with ephemeral signing keys.
-- ADR-0010 describing the trusted actor and the remaining ownership boundary.
+- Organizer and participant ownership checks using the validated JWT subject.
+- Signed HTTP tests covering identity mismatches, cross-event references, terminal records and automatic promotion.
+- ADR-0010 documents the trusted actor and ownership checks under the event lock.
 
 - ArchUnit tests for production layer boundaries and cross-module integration adapters.
 - JaCoCo HTML and XML reports through Gradle verification and `make coverage`.
@@ -31,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Identity mismatches and non-owner event cancellations return 403. Missing and inaccessible participation records share the same 404 response.
+- Existing organizer and participant UUIDs must match trusted subjects. Legacy data is not remapped.
 - Application startup now requires trusted issuer and JWK set URLs. Automated tests supply their own trust configuration.
 - Anonymous health returns only overall status. Actuator info and metrics require OPERATOR.
 - Set the Phase 5 development version to `1.0.0-SNAPSHOT`.

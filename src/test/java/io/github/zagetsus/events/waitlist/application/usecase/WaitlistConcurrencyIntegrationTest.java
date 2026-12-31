@@ -134,8 +134,10 @@ class WaitlistConcurrencyIntegrationTest {
 
         createEvent(2);
 
-        var firstRegistrationId = register(UUID.randomUUID());
-        var secondRegistrationId = register(UUID.randomUUID());
+        var firstOwner = UUID.randomUUID();
+        var firstRegistrationId = register(firstOwner);
+        var secondOwner = UUID.randomUUID();
+        var secondRegistrationId = register(secondOwner);
 
         var firstParticipant = UUID.randomUUID();
         var secondParticipant = UUID.randomUUID();
@@ -146,7 +148,8 @@ class WaitlistConcurrencyIntegrationTest {
         var thirdEntryId = joinWaitlist(thirdParticipant);
 
         var results = executeConcurrently(
-                () -> attempt(() -> cancel(firstRegistrationId)), () -> attempt(() -> cancel(secondRegistrationId)));
+                () -> attempt(() -> cancel(firstRegistrationId, firstOwner)),
+                () -> attempt(() -> cancel(secondRegistrationId, secondOwner)));
 
         assertEquals(List.of(Outcome.SUCCESS, Outcome.SUCCESS), results);
 
@@ -168,7 +171,8 @@ class WaitlistConcurrencyIntegrationTest {
 
         createEvent(1);
 
-        var registrationId = register(UUID.randomUUID());
+        var registeredParticipant = UUID.randomUUID();
+        var registrationId = register(registeredParticipant);
 
         var firstParticipant = UUID.randomUUID();
         var secondParticipant = UUID.randomUUID();
@@ -177,7 +181,8 @@ class WaitlistConcurrencyIntegrationTest {
         var secondEntryId = joinWaitlist(secondParticipant);
 
         var results = executeConcurrently(
-                () -> attempt(() -> cancel(registrationId)), () -> attempt(() -> cancel(registrationId)));
+                () -> attempt(() -> cancel(registrationId, registeredParticipant)),
+                () -> attempt(() -> cancel(registrationId, registeredParticipant)));
 
         assertTrue(results.contains(Outcome.SUCCESS));
         assertTrue(results.contains(Outcome.CANCELLATION_NOT_ALLOWED));
@@ -197,13 +202,15 @@ class WaitlistConcurrencyIntegrationTest {
 
         createEvent(1);
 
-        var registrationId = register(UUID.randomUUID());
+        var registeredParticipant = UUID.randomUUID();
+        var registrationId = register(registeredParticipant);
 
         var waitingParticipant = UUID.randomUUID();
         var entryId = joinWaitlist(waitingParticipant);
 
         var results = executeConcurrently(
-                () -> attempt(() -> cancel(registrationId)), () -> attempt(() -> withdraw(entryId)));
+                () -> attempt(() -> cancel(registrationId, registeredParticipant)),
+                () -> attempt(() -> withdraw(entryId, waitingParticipant)));
 
         assertEquals(Outcome.SUCCESS, results.get(0));
 
@@ -230,7 +237,8 @@ class WaitlistConcurrencyIntegrationTest {
 
         createEvent(1);
 
-        var registrationId = register(UUID.randomUUID());
+        var registeredParticipant = UUID.randomUUID();
+        var registrationId = register(registeredParticipant);
 
         var waitingParticipant = UUID.randomUUID();
         var directParticipant = UUID.randomUUID();
@@ -238,7 +246,8 @@ class WaitlistConcurrencyIntegrationTest {
         var entryId = joinWaitlist(waitingParticipant);
 
         var results = executeConcurrently(
-                () -> attempt(() -> cancel(registrationId)), () -> attempt(() -> register(directParticipant)));
+                () -> attempt(() -> cancel(registrationId, registeredParticipant)),
+                () -> attempt(() -> register(directParticipant)));
 
         assertEquals(Outcome.SUCCESS, results.get(0));
         assertEquals(Outcome.CAPACITY_REACHED, results.get(1));
@@ -263,7 +272,7 @@ class WaitlistConcurrencyIntegrationTest {
 
         doReturn(false).when(waitlistRegistrationAdapter).markPromoted(eventId, entryId);
 
-        assertThrows(IllegalStateException.class, () -> cancel(registrationId));
+        assertThrows(IllegalStateException.class, () -> cancel(registrationId, registeredParticipant));
 
         assertTrue(isRegistered(registeredParticipant));
         assertFalse(isRegistered(waitingParticipant));
@@ -303,16 +312,16 @@ class WaitlistConcurrencyIntegrationTest {
         return registerParticipantUseCase.execute(new RegisterParticipantCommand(eventId, participantId));
     }
 
-    private void cancel(UUID registrationId) {
-        cancelRegistrationUseCase.execute(new CancelRegistrationCommand(eventId, registrationId));
+    private void cancel(UUID registrationId, UUID actorId) {
+        cancelRegistrationUseCase.execute(new CancelRegistrationCommand(eventId, registrationId, actorId));
     }
 
     private UUID joinWaitlist(UUID participantId) {
         return joinWaitlistUseCase.execute(new JoinWaitlistCommand(eventId, participantId));
     }
 
-    private void withdraw(UUID entryId) {
-        withdrawWaitlistUseCase.execute(new WithdrawWaitlistCommand(eventId, entryId));
+    private void withdraw(UUID entryId, UUID actorId) {
+        withdrawWaitlistUseCase.execute(new WithdrawWaitlistCommand(eventId, entryId, actorId));
     }
 
     private WaitlistStatus statusOf(UUID entryId) {

@@ -37,7 +37,7 @@ public class RegisterParticipantService implements RegisterParticipantUseCase {
 
     @Override
     public UUID execute(RegisterParticipantCommand command) {
-        if (command == null || command.eventId() == null || command.participantId() == null) {
+        if (command == null || command.eventId() == null || command.actorId() == null) {
 
             throw new InvalidRegistrationException("Event and participant identifiers are required");
         }
@@ -56,7 +56,7 @@ public class RegisterParticipantService implements RegisterParticipantUseCase {
             throw new RegistrationRejectedException(Reason.EVENT_ALREADY_STARTED, "Event has already started");
         }
 
-        if (registrationRepository.existsConfirmedRegistration(event.id(), command.participantId())) {
+        if (registrationRepository.existsConfirmedRegistration(event.id(), command.actorId())) {
 
             throw new RegistrationRejectedException(
                     Reason.DUPLICATE_REGISTRATION, "Participant already has a confirmed registration");
@@ -73,7 +73,7 @@ public class RegisterParticipantService implements RegisterParticipantUseCase {
                     Reason.WAITLIST_PRIORITY, "Available capacity is reserved for waiting participants");
         }
 
-        var registration = Registration.confirm(UUID.randomUUID(), event.id(), command.participantId(), now);
+        var registration = Registration.confirm(UUID.randomUUID(), event.id(), command.actorId(), now);
 
         registrationRepository.save(registration);
 

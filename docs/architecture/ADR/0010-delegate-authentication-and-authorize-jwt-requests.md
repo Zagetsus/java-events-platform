@@ -42,9 +42,8 @@ cannot establish the caller's identity.
   <p>The validated subject is the actor identity. The application owns business authorization.</p>
 </div>
 
-> **Release constraint** — Do not merge or deploy Task 5.2A separately from
-> Task 5.2B. A role permits an operation without proving ownership of a
-> particular event, registration or waitlist entry.
+> **Task 5.2 remains open.** Task 5.2C covers identity provider integration
+> and end-to-end security validation. Local tests use ephemeral signing keys.
 
 ### Trust Boundary
 
@@ -99,13 +98,40 @@ Problem Details without validation internals. CSRF protection is explicitly
 ignored for the stateless Bearer API under `/api/v1/**`. Introducing
 cookie authentication would require reassessing this decision.
 
-### Ownership Follow-up
+### Actor Identity and Ownership
 
-Task 5.2B must carry the authenticated subject into the application as a
-framework-independent actor, bind creation and participation to that actor
-and verify ownership before mutating stored resources. Never infer authority
-from the supplied organizer or participant ID. OPERATOR has no implicit
-organizer or participant privileges.
+HTTP adapters parse the validated JWT `sub` as a UUID and pass it as
+`actorId` in each mutation command. JWT and Spring Security types stay in
+infrastructure. The existing `organizerId` and `participantId` fields are
+required for compatibility. A mismatch returns HTTP 403 before the
+application is invoked. New records use the authenticated UUID.
+
+| Operation | Decision inside the existing transaction |
+|-----------|------------------------------------------|
+| Event cancellation | Lock the event and compare its organizer UUID with the actor. Reject a mismatch with 403 before state validation, participation invalidation or event recording. |
+| Registration cancellation | Lock the event, find the registration by event and registration IDs, then compare its participant UUID with the actor before cancellation or promotion. |
+| Waitlist withdrawal | Lock the event, find the entry by event and entry IDs, then compare its participant UUID with the actor before withdrawal. |
+
+For participants, a missing record, a mismatched event and a different
+owner all produce the existing 404 Problem Detail. This avoids revealing
+whether another participant's record exists or is terminal. Authorized
+owners retain existing 409 responses for disallowed transitions. An
+OPERATOR or ORGANIZER role never grants access to another participant's
+records, even when combined with PARTICIPANT.
+
+These checks preserve the event-first lock order and the existing
+READ COMMITTED transaction. Rejections leave capacity, participation and
+the outbox unchanged. Automatic promotion still assigns the released
+spot to the oldest eligible waiting participant. The cancelling actor
+does not become the owner of the promoted registration.
+
+### Existing Identities
+
+Stored organizer and participant UUIDs must already correspond to the
+trusted identity provider's subjects. Verify this association before
+using legacy data or switching issuers. There is no automatic remapping
+or privileged ownership fallback. Historical rows with no corresponding
+subject cannot be managed through their owner-only operations.
 
 ## Considered Alternatives
 
@@ -149,7 +175,7 @@ organizer or participant privileges.
       <li><span style="color: #D4475C;">◆</span> Local validation cannot detect immediate revocation.</li>
       <li><span style="color: #D4475C;">◆</span> Strict temporal checks require synchronized clocks.</li>
       <li><span style="color: #D4475C;">◆</span> Token claims remain valid until expiration.</li>
-      <li><span style="color: #D4475C;">◆</span> Ownership enforcement requires Task 5.2B.</li>
+      <li><span style="color: #D4475C;">◆</span> Legacy owner UUIDs must match trusted subjects.</li>
     </ul>
   </div>
 </div>

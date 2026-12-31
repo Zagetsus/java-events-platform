@@ -54,6 +54,7 @@ class WaitlistPromotionObservabilityIntegrationTest {
     @Autowired
     private Clock clock;
 
+    private final UUID registeredParticipant = UUID.randomUUID();
     private UUID eventId;
 
     @BeforeEach
@@ -106,7 +107,8 @@ class WaitlistPromotionObservabilityIntegrationTest {
         transactionTemplate.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
 
         transactionTemplate.executeWithoutResult(_ -> {
-            cancelRegistrationUseCase.execute(new CancelRegistrationCommand(eventId, registrationId));
+            cancelRegistrationUseCase.execute(
+                    new CancelRegistrationCommand(eventId, registrationId, registeredParticipant));
 
             assertEquals("PROMOTED", waitlistStatus(waitlistEntryId));
 
@@ -129,7 +131,8 @@ class WaitlistPromotionObservabilityIntegrationTest {
         transactionTemplate.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
 
         transactionTemplate.executeWithoutResult(status -> {
-            cancelRegistrationUseCase.execute(new CancelRegistrationCommand(eventId, registrationId));
+            cancelRegistrationUseCase.execute(
+                    new CancelRegistrationCommand(eventId, registrationId, registeredParticipant));
 
             assertEquals("PROMOTED", waitlistStatus(waitlistEntryId));
             assertEquals(initialCount, promotionCount());
@@ -149,7 +152,8 @@ class WaitlistPromotionObservabilityIntegrationTest {
 
         var initialCount = promotionCount();
 
-        cancelRegistrationUseCase.execute(new CancelRegistrationCommand(eventId, registrationId));
+        cancelRegistrationUseCase.execute(
+                new CancelRegistrationCommand(eventId, registrationId, registeredParticipant));
 
         assertEquals(initialCount, promotionCount());
 
@@ -158,7 +162,7 @@ class WaitlistPromotionObservabilityIntegrationTest {
 
     private UUID registerParticipant() {
 
-        return registerParticipantUseCase.execute(new RegisterParticipantCommand(eventId, UUID.randomUUID()));
+        return registerParticipantUseCase.execute(new RegisterParticipantCommand(eventId, registeredParticipant));
     }
 
     private UUID joinWaitlist() {

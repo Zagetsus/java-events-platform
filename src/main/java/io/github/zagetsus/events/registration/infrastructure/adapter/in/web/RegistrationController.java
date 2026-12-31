@@ -23,6 +23,9 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -48,6 +51,8 @@ public class RegistrationController {
 
     @PostMapping
     @Operation(summary = "Register a participant", description = """
+        PARTICIPANT required. The participantId must match the JWT subject or the request returns 403.
+
         Registers a participant before an open event starts when capacity is available.
 
         Duplicate active registrations are not allowed.
@@ -134,12 +139,17 @@ public class RegistrationController {
                                 }))
     })
     public ResponseEntity<RegisterParticipantResponse> register(
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
             @Parameter(description = "Unique identifier of the event", example = "dce0cf2b-3519-49c2-8c97-9efe2344b646")
                     @PathVariable("eventId")
                     UUID eventId,
             @Valid @RequestBody RegisterParticipantRequest request) {
-        var registrationId =
-                registerParticipantUseCase.execute(new RegisterParticipantCommand(eventId, request.participantId()));
+        var actorId = UUID.fromString(jwt.getSubject());
+        if (!actorId.equals(request.participantId())) {
+            throw new AccessDeniedException("Access denied.");
+        }
+
+        var registrationId = registerParticipantUseCase.execute(new RegisterParticipantCommand(eventId, actorId));
 
         var location = URI.create("/api/v1/events/" + eventId + "/registrations/" + registrationId);
 
@@ -148,6 +158,8 @@ public class RegistrationController {
 
     @DeleteMapping("/{registrationId}")
     @Operation(summary = "Cancel a registration", description = """
+        Only the owning PARTICIPANT can cancel. Missing, foreign or cross-event records return 404.
+
         Cancels a confirmed registration before the event starts,
         preserving registration history.
 
@@ -167,7 +179,7 @@ public class RegistrationController {
                                 schema = @Schema(implementation = ProblemDetail.class))),
         @ApiResponse(
                 responseCode = "404",
-                description = "Event or registration not found",
+                description = "Event or registration not found for this participant",
                 content =
                         @Content(
                                 mediaType = "application/problem+json",
@@ -181,10 +193,12 @@ public class RegistrationController {
                                 schema = @Schema(implementation = ProblemDetail.class)))
     })
     public ResponseEntity<Void> cancel(
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
             @Parameter(description = "Unique identifier of the event") @PathVariable("eventId") UUID eventId,
             @Parameter(description = "Unique identifier of the registration") @PathVariable("registrationId")
                     UUID registrationId) {
-        cancelRegistrationUseCase.execute(new CancelRegistrationCommand(eventId, registrationId));
+        var actorId = UUID.fromString(jwt.getSubject());
+        cancelRegistrationUseCase.execute(new CancelRegistrationCommand(eventId, registrationId, actorId));
 
         return ResponseEntity.noContent().build();
     }

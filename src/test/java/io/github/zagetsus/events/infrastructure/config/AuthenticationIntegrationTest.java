@@ -14,6 +14,8 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -22,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "API_DOCS_ENABLED=false")
@@ -163,10 +166,15 @@ class AuthenticationIntegrationTest {
     }
 
     private HttpResponse<String> send(String method, String path, String token) throws Exception {
+        return send(method, path, token, null);
+    }
+
+    private HttpResponse<String> send(String method, String path, String token, String body) throws Exception {
+        var publisher = body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body);
         var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                 .timeout(Duration.ofSeconds(15))
                 .header("Content-Type", "application/json")
-                .method(method, HttpRequest.BodyPublishers.noBody());
+                .method(method, publisher);
         if (token != null) {
             request.header("Authorization", token);
         }
@@ -188,6 +196,190 @@ class AuthenticationIntegrationTest {
         if (status == 401) {
             assertEquals(
                     "Bearer", response.headers().firstValue("WWW-Authenticate").orElseThrow());
+        }
+    }
+
+    @Nested
+    class Ownership {
+        private final UUID other = UUID.randomUUID();
+        private final UUID participant = UUID.randomUUID();
+        private final UUID waiting = UUID.randomUUID();
+
+        @Autowired
+        private JdbcClient jdbc;
+
+        @AfterEach
+        void cleanUp() {
+            var scope = " WHERE event_id IN (SELECT id FROM events WHERE organizer_id IN (?, ?))";
+            for (var table : List.of("outbox_messages", "waitlist_entries", "registrations")) {
+                jdbc.sql("DELETE FROM " + table + scope).params(actor, other).update();
+            }
+            jdbc.sql("DELETE FROM events WHERE organizer_id IN (?, ?)")
+                    .params(actor, other)
+                    .update();
+        }
+
+        @Test
+        void shouldRejectImpersonationBeforeCreationOrEnrollment() throws Exception {
+            forbidden(EVENTS, tokens.bearer(actor, "ORGANIZER"), eventBody(other));
+            var path = createEvent();
+            var token = tokens.bearer(other, "PARTICIPANT");
+            forbidden(path + "/registrations", token, participantBody(participant));
+            enroll(path + "/registrations", participant);
+            forbidden(path + "/waitlist", token, participantBody(waiting));
+        }
+
+        @Test
+        void shouldCheckOrganizerBeforeInvalidationAndBeforeTerminalState() throws Exception {
+            var path = createEvent();
+            var registration = enroll(path + "/registrations", participant);
+            var entry = enroll(path + "/waitlist", waiting);
+            var cancel = path + "/cancel";
+            forbidden(cancel, tokens.bearer(other, "ORGANIZER"), null);
+            forbidden(cancel, allRoles(other), null);
+
+            var owner = tokens.bearer(actor, "ORGANIZER");
+            assertEquals(204, send("POST", cancel, owner).statusCode());
+            var event = mapper.readTree(send("GET", path, owner).body());
+            assertEquals("CANCELLED", event.get("status").asString());
+            assertEquals(actor.toString(), event.get("organizerId").asString());
+            hiddenRegistration(path, registration, allRoles(other));
+            hiddenEntry(path, entry, allRoles(other));
+            forbidden(cancel, allRoles(other), null);
+            assertEquals(409, send("POST", cancel, owner).statusCode());
+        }
+
+        @Test
+        void shouldHideMissingForeignAndCrossEventParticipation() throws Exception {
+            var path = createEvent();
+            var second = createEvent();
+            var registration = enroll(path + "/registrations", participant);
+            var entry = enroll(path + "/waitlist", waiting);
+
+            var owner = tokens.bearer(participant, "PARTICIPANT");
+            var queued = tokens.bearer(waiting, "PARTICIPANT");
+            hiddenRegistration(path, registration, queued);
+            hiddenEntry(path, entry, owner);
+            hiddenRegistration(path, registration, allRoles(other));
+            hiddenEntry(path, entry, allRoles(other));
+            hiddenRegistration(path, registration, allRoles(actor));
+            hiddenEntry(path, entry, allRoles(actor));
+            hiddenRegistration(second, registration, owner);
+            hiddenEntry(second, entry, queued);
+            hiddenRegistration(path, UUID.randomUUID(), owner);
+            hiddenEntry(path, UUID.randomUUID(), queued);
+
+            assertEquals(
+                    204, send("DELETE", path + "/waitlist/" + entry, queued).statusCode());
+            hiddenEntry(path, entry, allRoles(other));
+            assertEquals(
+                    409, send("DELETE", path + "/waitlist/" + entry, queued).statusCode());
+        }
+
+        @Test
+        void shouldPromoteOnlyAfterOwnerCancellationAndHideTerminalRecords() throws Exception {
+            var path = createEvent();
+            var registration = enroll(path + "/registrations", participant);
+            var entry = enroll(path + "/waitlist", waiting);
+            enroll(path + "/waitlist", other);
+
+            hiddenRegistration(path, registration, allRoles(other));
+            var cancel = path + "/registrations/" + registration;
+            var owner = tokens.bearer(participant, "PARTICIPANT");
+            assertEquals(204, send("DELETE", cancel, owner).statusCode());
+
+            assertEquals(waiting, jdbc.sql("""
+                    SELECT participant_id FROM registrations
+                    WHERE event_id = (SELECT id FROM events WHERE organizer_id = ?) AND status = 'CONFIRMED'
+                    """).param(actor).query(UUID.class).single());
+            assertEquals(
+                    "PROMOTED",
+                    jdbc.sql("SELECT status FROM waitlist_entries WHERE id = ?")
+                            .param(entry)
+                            .query(String.class)
+                            .single());
+            assertEquals(
+                    List.of(
+                            "event.created",
+                            "registration.confirmed",
+                            "waitlist.joined",
+                            "waitlist.joined",
+                            "registration.cancelled",
+                            "waitlist.promoted"),
+                    jdbc.sql("""
+                    SELECT event_type FROM outbox_messages
+                    WHERE event_id = (SELECT id FROM events WHERE organizer_id = ?) ORDER BY outbox_sequence
+                    """).param(actor).query(String.class).list());
+
+            hiddenRegistration(path, registration, allRoles(other));
+            hiddenEntry(path, entry, allRoles(other));
+            assertEquals(409, send("DELETE", cancel, owner).statusCode());
+        }
+
+        private String allRoles(UUID subject) throws Exception {
+            return tokens.sign(tokens.claims(subject).claim("roles", List.of("PARTICIPANT", "ORGANIZER", "OPERATOR")));
+        }
+
+        private String eventBody(UUID organizer) {
+            return """
+                    {"organizerId":"%s","title":"Ownership","capacity":1,"startsAt":"%s"}
+                    """.formatted(organizer, Instant.now().plusSeconds(3600));
+        }
+
+        private String participantBody(UUID id) {
+            return "{\"participantId\":\"" + id + "\"}";
+        }
+
+        private String createEvent() throws Exception {
+            return EVENTS + "/" + createdId(send("POST", EVENTS, tokens.bearer(actor, "ORGANIZER"), eventBody(actor)));
+        }
+
+        private UUID enroll(String path, UUID subject) throws Exception {
+            return createdId(send("POST", path, tokens.bearer(subject, "PARTICIPANT"), participantBody(subject)));
+        }
+
+        private UUID createdId(HttpResponse<String> response) {
+            assertEquals(201, response.statusCode(), response.body());
+            return UUID.fromString(mapper.readTree(response.body()).get("id").asString());
+        }
+
+        private void forbidden(String path, String token, String body) throws Exception {
+            var before = snapshot();
+            assertProblem(send("POST", path, token, body), 403);
+            assertEquals(before, snapshot());
+        }
+
+        private void hiddenRegistration(String path, UUID id, String token) throws Exception {
+            hidden(path + "/registrations/" + id, token, "REGISTRATION_NOT_FOUND", "Registration not found: " + id);
+        }
+
+        private void hiddenEntry(String path, UUID id, String token) throws Exception {
+            hidden(path + "/waitlist/" + id, token, "WAITLIST_ENTRY_NOT_FOUND", "Waitlist entry not found: " + id);
+        }
+
+        private void hidden(String path, String token, String reason, String detail) throws Exception {
+            var before = snapshot();
+            var response = send("DELETE", path, token);
+            assertEquals(404, response.statusCode());
+            var problem = mapper.readTree(response.body());
+            assertEquals(reason, problem.get("reason").asString());
+            assertEquals(detail, problem.get("detail").asString());
+            assertEquals(before, snapshot());
+        }
+
+        private String snapshot() {
+            return jdbc.sql("""
+                    WITH scoped AS (SELECT * FROM events WHERE organizer_id IN (?, ?))
+                    SELECT CAST(jsonb_build_object(
+                        'events', (SELECT jsonb_agg(e ORDER BY id) FROM scoped e),
+                        'registrations', (SELECT jsonb_agg(r ORDER BY id) FROM registrations r
+                            WHERE event_id IN (SELECT id FROM scoped)),
+                        'waitlist', (SELECT jsonb_agg(w ORDER BY id) FROM waitlist_entries w
+                            WHERE event_id IN (SELECT id FROM scoped)),
+                        'outbox', (SELECT jsonb_agg(o ORDER BY id) FROM outbox_messages o
+                            WHERE event_id IN (SELECT id FROM scoped))
+                    ) AS text)
+                    """).params(actor, other).query(String.class).single();
         }
     }
 }

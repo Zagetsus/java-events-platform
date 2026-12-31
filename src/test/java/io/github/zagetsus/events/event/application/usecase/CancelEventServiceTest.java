@@ -51,7 +51,7 @@ class CancelEventServiceTest {
 
         when(eventRepository.lockById(eventId)).thenReturn(Optional.of(event));
 
-        service.execute(new CancelEventCommand(eventId));
+        service.execute(new CancelEventCommand(eventId, organizerId));
 
         assertEquals(EventStatus.CANCELLED, event.getStatus());
 
@@ -67,7 +67,8 @@ class CancelEventServiceTest {
         when(eventRepository.lockById(eventId)).thenReturn(Optional.empty());
 
         var exception = assertThrows(
-                EventCancellationRejectedException.class, () -> service.execute(new CancelEventCommand(eventId)));
+                EventCancellationRejectedException.class,
+                () -> service.execute(new CancelEventCommand(eventId, organizerId)));
 
         assertEquals(Reason.EVENT_NOT_FOUND, exception.getReason());
 
@@ -86,7 +87,8 @@ class CancelEventServiceTest {
         when(eventRepository.lockById(eventId)).thenReturn(Optional.of(event));
 
         var exception = assertThrows(
-                EventCancellationRejectedException.class, () -> service.execute(new CancelEventCommand(eventId)));
+                EventCancellationRejectedException.class,
+                () -> service.execute(new CancelEventCommand(eventId, organizerId)));
 
         assertEquals(Reason.CANCELLATION_NOT_ALLOWED, exception.getReason());
 
@@ -97,11 +99,27 @@ class CancelEventServiceTest {
         verifyNoInteractions(participationInvalidator);
     }
 
+    @ParameterizedTest
+    @EnumSource(EventStatus.class)
+    void shouldCheckOrganizerBeforeAnyTransition(EventStatus status) {
+        var event = Event.rehydrate(eventId, organizerId, "Owned event", now.plusSeconds(3600), 1, status);
+        when(eventRepository.lockById(eventId)).thenReturn(Optional.of(event));
+
+        var rejected = assertThrows(
+                EventCancellationRejectedException.class,
+                () -> service.execute(new CancelEventCommand(eventId, UUID.randomUUID())));
+
+        assertEquals(Reason.NOT_OWNER, rejected.getReason());
+        assertEquals(status, event.getStatus());
+        verify(eventRepository, never()).updateStatus(any());
+        verifyNoInteractions(participationInvalidator, lifecycleEvents);
+    }
+
     @Test
     void shouldRejectInvalidCommand() {
         assertThrows(InvalidEventException.class, () -> service.execute(null));
 
-        assertThrows(InvalidEventException.class, () -> service.execute(new CancelEventCommand(null)));
+        assertThrows(InvalidEventException.class, () -> service.execute(new CancelEventCommand(null, organizerId)));
 
         verifyNoInteractions(eventRepository, participationInvalidator);
     }

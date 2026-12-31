@@ -25,6 +25,9 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -52,7 +55,9 @@ public class EventController {
     }
 
     @Operation(summary = "Create an event", description = """
-                    Creates a new event with a specified organizer,
+                    ORGANIZER required. The organizerId must match the JWT subject or the request returns 403.
+
+                    Creates a new event for the authenticated organizer with a
                     title, start date and maximum capacity.
                     The event is initially created with OPEN status.
                     """)
@@ -92,9 +97,15 @@ public class EventController {
                                             """)
                             }))
     @PostMapping
-    public ResponseEntity<CreateEventResponse> create(@Valid @RequestBody CreateEventRequest request) {
-        var command =
-                new CreateEventCommand(request.organizerId(), request.title(), request.startsAt(), request.capacity());
+    public ResponseEntity<CreateEventResponse> create(
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody CreateEventRequest request) {
+        var actorId = UUID.fromString(jwt.getSubject());
+        if (!actorId.equals(request.organizerId())) {
+            throw new AccessDeniedException("Access denied.");
+        }
+
+        var command = new CreateEventCommand(actorId, request.title(), request.startsAt(), request.capacity());
 
         var eventId = createEventUseCase.execute(command);
 
@@ -146,6 +157,8 @@ public class EventController {
     }
 
     @Operation(summary = "Cancel an event", description = """
+        Only the owning ORGANIZER may cancel. A different organizer receives 403.
+
         Cancels an open event and invalidates its active participation.
 
         Confirmed registrations are cancelled and waiting entries
@@ -185,9 +198,11 @@ public class EventController {
                         """)))
     @PostMapping("/{eventId}/cancel")
     public ResponseEntity<Void> cancel(
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
             @Parameter(description = "Unique identifier of the event") @PathVariable("eventId") UUID eventId) {
 
-        cancelEventUseCase.execute(new CancelEventCommand(eventId));
+        var actorId = UUID.fromString(jwt.getSubject());
+        cancelEventUseCase.execute(new CancelEventCommand(eventId, actorId));
 
         return ResponseEntity.noContent().build();
     }
@@ -215,11 +230,13 @@ public class EventController {
 
         var status = switch (exception.getReason()) {
             case EVENT_NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case NOT_OWNER -> HttpStatus.FORBIDDEN;
             case CANCELLATION_NOT_ALLOWED -> HttpStatus.CONFLICT;
         };
 
         var title = switch (exception.getReason()) {
             case EVENT_NOT_FOUND -> "Event not found";
+            case NOT_OWNER -> "Forbidden";
             case CANCELLATION_NOT_ALLOWED -> "Event cancellation rejected";
         };
 

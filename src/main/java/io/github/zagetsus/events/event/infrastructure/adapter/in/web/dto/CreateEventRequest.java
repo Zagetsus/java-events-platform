@@ -11,7 +11,9 @@ import org.hibernate.validator.constraints.CodePointLength;
 
 @Schema(description = "Data required to create an event")
 public record CreateEventRequest(
-        @Schema(description = "Unique identifier of the organizer", example = "a20b4be1-f85d-4c17-b72d-d673e8445878")
+        @Schema(
+                description = "Organizer UUID, must match the JWT subject",
+                example = "a20b4be1-f85d-4c17-b72d-d673e8445878")
         @NotNull
         UUID organizerId,
 
