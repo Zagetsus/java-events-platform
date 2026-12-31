@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest
@@ -24,10 +25,12 @@ class ObservabilityConfigurationTest {
         mockMvc.perform(get("/actuator/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
-                .andExpect(jsonPath("$.components.db.status").value("UP"));
+                .andExpect(jsonPath("$.components").doesNotExist())
+                .andExpect(jsonPath("$.details").doesNotExist());
     }
 
     @Test
+    @WithMockUser(roles = "OPERATOR")
     void shouldExposeApplicationInformation() throws Exception {
         mockMvc.perform(get("/actuator/info"))
                 .andExpect(status().isOk())
@@ -35,6 +38,7 @@ class ObservabilityConfigurationTest {
     }
 
     @Test
+    @WithMockUser(roles = "OPERATOR")
     void shouldExposeMetrics() throws Exception {
         mockMvc.perform(get("/actuator/metrics"))
                 .andExpect(status().isOk())
@@ -43,7 +47,8 @@ class ObservabilityConfigurationTest {
     }
 
     @Test
+    @WithMockUser(roles = "OPERATOR")
     void shouldNotExposeEnvironmentProperties() throws Exception {
-        mockMvc.perform(get("/actuator/env")).andExpect(status().isNotFound());
+        mockMvc.perform(get("/actuator/env")).andExpect(status().isForbidden());
     }
 }

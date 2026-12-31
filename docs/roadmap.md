@@ -78,7 +78,9 @@
 - [x] Establish automated code quality checks
 - [x] Enforce Conventional Commits and Git hooks
 - [x] 5.1 — Establish [quality gates and continuous integration](../README.md#quality-gates) with ArchUnit, JaCoCo and GitHub Actions
-- [ ] Implement authentication and organizer authorization
+- [ ] 5.2 — Authentication and resource authorization
+  - [x] 5.2A — [JWT authentication and endpoint roles](architecture/ADR/0010-delegate-authentication-and-authorize-jwt-requests.md). Do not merge or deploy separately from 5.2B.
+  - [ ] 5.2B — Bind operations to the authenticated subject and enforce resource ownership
 - [ ] Introduce distributed tracing
 - [ ] Establish metrics collection and centralized logging
 - [ ] Configure monitoring dashboards and alerting

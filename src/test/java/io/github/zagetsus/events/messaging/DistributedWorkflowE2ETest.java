@@ -5,6 +5,7 @@ import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import io.github.zagetsus.events.JwtTestConfiguration.Tokens;
 import io.github.zagetsus.events.KafkaTestConfiguration;
 import io.github.zagetsus.events.PostgresTestConfiguration;
 import io.github.zagetsus.events.messaging.application.port.out.IntegrationEventPublisher;
@@ -69,6 +70,9 @@ class DistributedWorkflowE2ETest {
         properties.add("notifications.dead-letter-topic", () -> TOPIC + ".dlt");
     }
 
+    @Autowired
+    private Tokens tokens;
+
     @LocalServerPort
     private int port;
 
@@ -105,7 +109,7 @@ class DistributedWorkflowE2ETest {
         var body = """
                 {"organizerId":"%s","title":"Workflow","capacity":1,"startsAt":"%s"}
                 """.formatted(organizer, Instant.now().plusSeconds(3600));
-        eventId = createdId(request("POST", "", body, 201));
+        eventId = createdId(request(organizer, "POST", "", body, 201));
         path = "/" + eventId;
     }
 
@@ -136,16 +140,18 @@ class DistributedWorkflowE2ETest {
         var registration = register();
         reject(b, "CAPACITY_REACHED");
         var promoted = join(b);
-        request("DELETE", path + "/registrations/" + registration, "", 204);
+        request(participant, "DELETE", path + "/registrations/" + registration, "", 204);
         assertRegistration(b, "CONFIRMED");
         var withdrawn = join(c);
-        request("DELETE", path + "/waitlist/" + withdrawn, "", 204);
-        request("POST", path + "/cancel", "", 204);
+        request(c, "DELETE", path + "/waitlist/" + withdrawn, "", 204);
+        request(organizer, "POST", path + "/cancel", "", 204);
         reject(c, "EVENT_NOT_OPEN");
 
         assertEquals(
                 "CANCELLED",
-                json.readTree(request("GET", path, "", 200)).get("status").asString());
+                json.readTree(request(organizer, "GET", path, "", 200))
+                        .get("status")
+                        .asString());
         assertRegistration(participant, "CANCELLED");
         assertRegistration(b, "CANCELLED");
         assertEquals("PROMOTED", waitlistStatus(promoted));
@@ -331,15 +337,15 @@ class DistributedWorkflowE2ETest {
     }
 
     private UUID register() throws Exception {
-        return createdId(request("POST", path + "/registrations", body(participant), 201));
+        return createdId(request(participant, "POST", path + "/registrations", body(participant), 201));
     }
 
     private UUID join(UUID person) throws Exception {
-        return createdId(request("POST", path + "/waitlist", body(person), 201));
+        return createdId(request(person, "POST", path + "/waitlist", body(person), 201));
     }
 
     private void reject(UUID person, String reason) throws Exception {
-        var response = request("POST", path + "/registrations", body(person), 409);
+        var response = request(person, "POST", path + "/registrations", body(person), 409);
         assertEquals(reason, json.readTree(response).get("reason").asString());
     }
 
@@ -351,10 +357,11 @@ class DistributedWorkflowE2ETest {
         return UUID.fromString(json.readTree(response).get("id").asString());
     }
 
-    private String request(String method, String suffix, String body, int expected) throws Exception {
+    private String request(UUID actor, String method, String suffix, String body, int expected) throws Exception {
         var uri = URI.create("http://localhost:" + port + "/api/v1/events" + suffix);
         var request = HttpRequest.newBuilder(uri)
                 .timeout(TIMEOUT)
+                .header("Authorization", tokens.bearer(actor, actor.equals(organizer) ? "ORGANIZER" : "PARTICIPANT"))
                 .header("Content-Type", "application/json")
                 .method(method, HttpRequest.BodyPublishers.ofString(body))
                 .build();

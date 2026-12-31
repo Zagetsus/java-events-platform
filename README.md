@@ -47,6 +47,10 @@ concrete architectural requirements.
 
 ## Current Status
 
+> **Task 5.2A is an intermediate security change. Do not merge or deploy
+> separately from Task 5.2B.** Roles restrict operations. Ownership checks
+> for individual resources are still pending.
+
 Phase 5 — Production Readiness is in progress. The development target is
 `1.0.0-SNAPSHOT`. The latest release is [v0.2.0](CHANGELOG.md#020---2026-12-30).
 
@@ -166,6 +170,7 @@ and the Architecture Decision Records for further details.
 |------------|---------|
 | OpenAPI | API contracts |
 | Scalar | Interactive API documentation |
+| Spring Security OAuth2 Resource Server | JWT authentication and role authorization |
 | Spring Boot Actuator | Management endpoints |
 | Micrometer | Application and business metrics |
 | SLF4J | Structured application logging |
@@ -196,7 +201,13 @@ make up
 
 ### Run the Application
 
+Configure the trusted identity provider before starting the service.
+Replace the example URLs with the exact issuer and its HTTPS public
+signing-key endpoint. Missing trust configuration prevents startup.
+
 ```bash
+export JWT_ISSUER_URI=https://issuer.example.com
+export JWT_JWK_SET_URI=https://issuer.example.com/.well-known/jwks.json
 make run
 ```
 
@@ -223,7 +234,36 @@ commit. A failed eviction or a concurrent stale fill may temporarily
 return OPEN after cancellation. TTL runs from the last fill.
 See [ADR-0009](docs/architecture/ADR/0009-adopt-redis-for-event-query-caching.md) for limitations.
 
+### Authentication and Authorization
+
+Obtain an RS256 access token from the configured issuer. Send it in the
+`Authorization: Bearer <token>` header or use Scalar's bearer authentication.
+The audience must include `java-events-platform`. The validated UUID `sub`
+identifies the actor. Expiration is mandatory. The service checks `nbf` and
+`iat` when present, with zero clock skew.
+
+The issuer assigns a case-sensitive `roles` array such as
+`["ORGANIZER", "PARTICIPANT"]`. Only the three documented roles grant access.
+No role implies another. Client-supplied IDs do not establish actor identity.
+See [ADR-0010](docs/architecture/ADR/0010-delegate-authentication-and-authorize-jwt-requests.md) for the trust boundary.
+
+| Access | Operations |
+|--------|------------|
+| Authenticated | Retrieve event details |
+| `ORGANIZER` | Create and cancel events |
+| `PARTICIPANT` | Register, cancel registrations, join and withdraw from waitlists |
+| `OPERATOR` | Read Actuator info, metrics and individual metric measurements |
+| Anonymous | Basic health and enabled development documentation |
+
+Missing or invalid credentials produce HTTP 401. Insufficient permissions
+produce HTTP 403. Both return `application/problem+json`. Other routes
+are denied by default. The service has no login or token endpoint.
+
 ### API Documentation
+
+Scalar and OpenAPI are public in development by default. Set
+`API_DOCS_ENABLED=false` to disable both. API operations still require authentication.
+
 
 | Resource | URL |
 |----------|-----|
@@ -269,6 +309,9 @@ The Makefile provides a consistent interface for common development tasks.
 
 Use Java 25 and a running Docker engine. Testcontainers starts isolated
 PostgreSQL, Redis and Kafka instances independently of Docker Compose.
+Tests provide ephemeral RSA signing keys and a local mock of the issuer's
+public key response. No identity provider or JWT environment variables
+are required for Gradle verification or CI.
 
 ```bash
 make check       # Same verification lifecycle as CI, without rewriting sources
@@ -339,6 +382,7 @@ available reports even when a later task could not run.
 - [ADR-0007 — Polling Outbox Relay](docs/architecture/ADR/0007-poll-transactional-outbox.md)
 - [ADR-0008 — Transactional Inbox](docs/architecture/ADR/0008-adopt-transactional-inbox.md)
 - [ADR-0009 — Redis Event Query Cache](docs/architecture/ADR/0009-adopt-redis-for-event-query-caching.md)
+- [ADR-0010 — Delegated authentication and JWT authorization](docs/architecture/ADR/0010-delegate-authentication-and-authorize-jwt-requests.md)
 
 ### Domain
 
@@ -364,11 +408,11 @@ available reports even when a later task could not run.
 The platform is under active development and is not yet intended
 for production deployment.
 
-Organizer authorization, external notification delivery, distributed tracing,
+Resource ownership checks, external notification delivery, distributed tracing,
 centralized monitoring and production deployment workflows are not yet
 fully implemented.
 
-Management endpoints must be secured before public exposure.
+Keep management endpoints on a restricted network and use HTTPS for bearer requests.
 
 ---
 

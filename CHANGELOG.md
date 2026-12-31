@@ -17,7 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+> **Release constraint** — Do not merge or deploy Task 5.2A separately from Task 5.2B.
+
 ### Added
+
+- Delegated JWT authentication, endpoint roles and security Problem Details.
+- OpenAPI bearer documentation and HTTP tests with ephemeral signing keys.
+- ADR-0010 describing the trusted actor and the remaining ownership boundary.
 
 - ArchUnit tests for production layer boundaries and cross-module integration adapters.
 - JaCoCo HTML and XML reports through Gradle verification and `make coverage`.
@@ -25,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Application startup now requires trusted issuer and JWK set URLs. Automated tests supply their own trust configuration.
+- Anonymous health returns only overall status. Actuator info and metrics require OPERATOR.
 - Set the Phase 5 development version to `1.0.0-SNAPSHOT`.
 
 ## [0.2.0] - 2026-12-30

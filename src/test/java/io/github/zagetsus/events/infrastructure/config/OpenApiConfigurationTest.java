@@ -28,6 +28,9 @@ class OpenApiConfigurationTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.openapi").exists())
+                .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme")
+                        .value("bearer"))
+                .andExpect(jsonPath("$.security[0].bearerAuth").isArray())
                 .andExpect(jsonPath("$.info.title").value("Java Events Platform"))
                 .andExpect(jsonPath("$.info.version").value("v1"));
     }
@@ -39,6 +42,10 @@ class OpenApiConfigurationTest {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath(operation + ".summary").value("Create an event"))
+                .andExpect(jsonPath(operation + ".responses['401'].content['application/problem+json']")
+                        .exists())
+                .andExpect(jsonPath(operation + ".responses['403'].content['application/problem+json']")
+                        .exists())
                 .andExpect(jsonPath(operation + ".responses['201']").exists())
                 .andExpect(jsonPath(operation + ".responses['201'].headers.Location")
                         .exists())
@@ -76,6 +83,7 @@ class OpenApiConfigurationTest {
 
     @Test
     void shouldExposeScalarDocumentation() throws Exception {
+        mockMvc.perform(get("/docs/scalar.js")).andExpect(status().isOk());
         mockMvc.perform(get("/docs"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
