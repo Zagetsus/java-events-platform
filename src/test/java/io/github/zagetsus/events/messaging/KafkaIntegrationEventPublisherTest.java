@@ -11,8 +11,10 @@ import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeoutException;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.errors.InterruptException;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 import org.springframework.kafka.core.KafkaTemplate;
 
 class KafkaIntegrationEventPublisherTest {
@@ -26,7 +28,7 @@ class KafkaIntegrationEventPublisherTest {
 
     @Test
     void shouldBoundAcknowledgmentWait() {
-        when(kafka.send(anyString(), anyString(), anyString())).thenReturn(new CompletableFuture<>());
+        when(kafka.send(ArgumentMatchers.<ProducerRecord<String, String>>any())).thenReturn(new CompletableFuture<>());
         var failure = assertThrows(PublicationFailure.class, () -> publisher.publish(event));
         assertInstanceOf(TimeoutException.class, failure.getCause());
     }
@@ -34,14 +36,15 @@ class KafkaIntegrationEventPublisherTest {
     @Test
     void shouldReportFailedAcknowledgment() {
         var cause = new IllegalStateException("broker unavailable");
-        when(kafka.send(anyString(), anyString(), anyString())).thenReturn(CompletableFuture.failedFuture(cause));
+        when(kafka.send(ArgumentMatchers.<ProducerRecord<String, String>>any()))
+                .thenReturn(CompletableFuture.failedFuture(cause));
         var failure = assertThrows(PublicationFailure.class, () -> publisher.publish(event));
         assertSame(cause, failure.getCause());
     }
 
     @Test
     void shouldPropagateProducerInterruption() {
-        when(kafka.send(anyString(), anyString(), anyString())).thenAnswer(_ -> {
+        when(kafka.send(ArgumentMatchers.<ProducerRecord<String, String>>any())).thenAnswer(_ -> {
             throw new InterruptException("interrupted");
         });
         try {

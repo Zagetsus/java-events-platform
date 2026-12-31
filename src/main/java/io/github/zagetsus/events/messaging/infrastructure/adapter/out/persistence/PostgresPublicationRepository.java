@@ -2,6 +2,7 @@ package io.github.zagetsus.events.messaging.infrastructure.adapter.out.persisten
 
 import io.github.zagetsus.events.messaging.application.model.IntegrationEvent;
 import io.github.zagetsus.events.messaging.application.port.out.PublicationRepository;
+import io.github.zagetsus.events.messaging.infrastructure.observability.PublicationAttempt;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -24,7 +25,7 @@ public class PostgresPublicationRepository implements PublicationRepository {
     @Override
     public Optional<Pending> lockNext(Instant now) {
         return jdbc.sql("""
-                SELECT id, event_id, event_type, event_version, occurred_at, payload, attempt_count
+                SELECT id, event_id, event_type, event_version, occurred_at, payload, attempt_count, traceparent
                 FROM outbox_messages m
                 WHERE m.published_at IS NULL
                   AND (m.next_attempt_at IS NULL OR m.next_attempt_at <= :now)
@@ -38,16 +39,19 @@ public class PostgresPublicationRepository implements PublicationRepository {
                 LIMIT 1 FOR UPDATE OF m SKIP LOCKED
                 """)
                 .param("now", now.atOffset(ZoneOffset.UTC))
-                .query((rs, _) -> new Pending(
-                        new IntegrationEvent(
-                                rs.getObject("id", UUID.class),
-                                rs.getObject("event_id", UUID.class),
-                                rs.getString("event_type"),
-                                rs.getInt("event_version"),
-                                rs.getObject("occurred_at", OffsetDateTime.class)
-                                        .toInstant(),
-                                rs.getString("payload")),
-                        rs.getLong("attempt_count")))
+                .query((rs, _) -> {
+                    PublicationAttempt.attachParent(rs.getString("traceparent"));
+                    return new Pending(
+                            new IntegrationEvent(
+                                    rs.getObject("id", UUID.class),
+                                    rs.getObject("event_id", UUID.class),
+                                    rs.getString("event_type"),
+                                    rs.getInt("event_version"),
+                                    rs.getObject("occurred_at", OffsetDateTime.class)
+                                            .toInstant(),
+                                    rs.getString("payload")),
+                            rs.getLong("attempt_count"));
+                })
                 .optional();
     }
 

@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Micrometer Tracing with OpenTelemetry, structured log correlation and opt-in OTLP trace export.
+- Flyway V8 persists an optional W3C parent alongside each outbox message.
+  Publication attempts and notification processing continue the trace through Kafka headers.
+
 - Optional HTTPS Keycloak realm, persistent local identities and Scalar S256 PKCE.
 - [Manual security walkthrough](docs/operations/identity-provider.md) and signed JWT regressions.
 - **Issuer compatibility** — access tokens must now carry the exact string `token_use=access`.

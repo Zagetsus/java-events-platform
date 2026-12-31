@@ -10,6 +10,37 @@ Observability is implemented within the infrastructure layer,
 preserving the independence of domain models and application
 use cases.
 
+## Distributed tracing
+
+Spring Boot connects Micrometer Tracing to OpenTelemetry. Local startup,
+CI and `make e2e` require no collector. Configure the application process
+with these environment variables.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `TRACING_SAMPLING_PROBABILITY` | `0.1` | Fraction of locally rooted traces sampled, from 0 to 1 |
+| `OTLP_TRACES_ENABLED` | `false` | Enable batched OTLP/HTTP trace export |
+| `OTLP_TRACES_ENDPOINT` | `http://localhost:4318/v1/traces` | Full HTTP protobuf traces endpoint |
+
+For a short local session with an existing collector, set
+`OTLP_TRACES_ENABLED=true` and `TRACING_SAMPLING_PROBABILITY=1` before
+starting the application. Use trusted HTTPS endpoints outside local
+development. Parent-based sampling follows upstream decisions. Strip
+untrusted sampling directives at the ingress when enforcing a sampling budget.
+
+Logstash JSON includes MDC fields `traceId` and `spanId` inside active
+scopes. Filter by trace ID to follow work across threads. Each
+`outbox.publish` attempt has a distinct span ID. A send failure or database
+rollback marks the attempt as an error. Each `notifications.process` span
+uses the received producer as parent. Inactive scopes may lack these fields.
+Trace identifiers never serve as metric labels or authorization inputs.
+
+Export is best effort. Unsampled traces still propagate context. If spans
+are missing, check the sampling decision, exporter switch, endpoint path
+and collector availability. Delayed delivery can exceed backend retention.
+Use commit-aware metrics and database state to verify delivery outcomes.
+See [ADR-0011](../architecture/ADR/0011-propagate-w3c-trace-context.md).
+
 ## Management Endpoints
 
 | Endpoint | Purpose |
@@ -432,7 +463,7 @@ as the authoritative source for participant registration counts.
 Restrict management network access and use HTTPS outside local development.
 
 The application does not yet provide centralized metric storage,
-log aggregation, distributed tracing or production alerting.
+log aggregation, trace storage or production alerting.
 
 ## Planned Evolution
 
@@ -441,7 +472,6 @@ log aggregation, distributed tracing or production alerting.
 | Prometheus | Metric collection and time-series storage |
 | Grafana | Monitoring dashboards and operational visualization |
 | Loki | Centralized log storage and querying |
-| OpenTelemetry | Distributed telemetry instrumentation |
 | Tempo | Distributed trace storage and querying |
 | Alerting | Detection and notification of operational incidents |
 

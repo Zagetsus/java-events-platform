@@ -49,7 +49,7 @@ concrete architectural requirements.
 
 > **Task 5.2 complete** — [Manual security E2E with local Keycloak](docs/operations/identity-provider.md#manual-security-e2e)
 > passed for Scalar sign-in, resource ownership, participation and metrics access.
-> The verified automated baseline remains **378 passing tests**.
+> The Task 5.2 automated baseline was **378 passing tests**.
 
 Phase 5 — Production Readiness is in progress. The development target is
 `1.0.0-SNAPSHOT`. The latest release is [v0.2.0](CHANGELOG.md#020---2026-12-30).
@@ -114,7 +114,8 @@ See the [project roadmap](docs/roadmap.md) for detailed milestones.
 - [Messaging metrics](docs/operations/observability.md#messaging-metrics) for backlog, publication, inbox processing and dead letters
 - Event lock acquisition metrics
 - Transaction-aware promotion counter
-- Structured logging
+- Structured logs correlated by `traceId` and `spanId`
+- [Distributed tracing](docs/operations/observability.md#distributed-tracing) across HTTP, PostgreSQL outbox, Kafka and notifications. OTLP export defaults to off.
 
 ## Architecture
 
@@ -173,11 +174,11 @@ and the Architecture Decision Records for further details.
 | Spring Security OAuth2 Resource Server | JWT authentication and role authorization |
 | Spring Boot Actuator | Management endpoints |
 | Micrometer | Application and business metrics |
+| Micrometer Tracing + OpenTelemetry | W3C trace propagation and optional OTLP export |
 | SLF4J | Structured application logging |
 
 ### Planned Technologies
 
-- OpenTelemetry
 - Prometheus
 - Grafana
 - Loki
@@ -407,6 +408,7 @@ available reports even when a later task could not run.
 - [ADR-0008 — Transactional Inbox](docs/architecture/ADR/0008-adopt-transactional-inbox.md)
 - [ADR-0009 — Redis Event Query Cache](docs/architecture/ADR/0009-adopt-redis-for-event-query-caching.md)
 - [ADR-0010 — Delegated authentication and JWT authorization](docs/architecture/ADR/0010-delegate-authentication-and-authorize-jwt-requests.md)
+- [ADR-0011 — W3C trace propagation](docs/architecture/ADR/0011-propagate-w3c-trace-context.md)
 
 ### Domain
 
@@ -432,7 +434,7 @@ available reports even when a later task could not run.
 The platform is under active development and is not yet intended
 for production deployment.
 
-Production identity provider provisioning, external notification delivery, distributed tracing,
+Production identity provider provisioning, external notification delivery,
 centralized monitoring and production deployment workflows are not yet
 fully implemented.
 

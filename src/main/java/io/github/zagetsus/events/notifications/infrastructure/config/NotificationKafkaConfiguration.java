@@ -4,6 +4,7 @@ import io.github.zagetsus.events.notifications.application.port.in.ProcessNotifi
 import io.github.zagetsus.events.notifications.infrastructure.adapter.in.kafka.NotificationListener;
 import io.github.zagetsus.events.notifications.infrastructure.adapter.out.kafka.DeadLetterPublisher;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.opentelemetry.api.trace.Tracer;
 import java.time.Duration;
 import java.util.Map;
 import org.apache.kafka.clients.admin.NewTopic;
@@ -46,8 +47,9 @@ public class NotificationKafkaConfiguration {
     }
 
     @Bean
-    NotificationListener notificationListener(ProcessNotificationUseCase processor, DeadLetterPublisher deadLetters) {
-        return new NotificationListener(processor, deadLetters);
+    NotificationListener notificationListener(
+            ProcessNotificationUseCase processor, DeadLetterPublisher deadLetters, Tracer tracer) {
+        return new NotificationListener(processor, deadLetters, tracer);
     }
 
     @Bean

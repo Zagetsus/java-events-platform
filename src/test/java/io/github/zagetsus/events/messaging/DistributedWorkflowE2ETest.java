@@ -11,10 +11,16 @@ import io.github.zagetsus.events.PostgresTestConfiguration;
 import io.github.zagetsus.events.messaging.application.port.out.IntegrationEventPublisher;
 import io.github.zagetsus.events.messaging.application.port.out.IntegrationEventPublisher.PublicationFailure;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
+import io.opentelemetry.sdk.trace.SpanProcessor;
+import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -30,7 +36,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.ConsumerFactory;
@@ -46,6 +54,8 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
+            "management.tracing.sampling.probability=1",
+            "management.tracing.export.otlp.enabled=false",
             "outbox.publisher.enabled=true",
             "outbox.publisher.poll-interval=100ms",
             "outbox.publisher.initial-backoff=500ms",
@@ -54,7 +64,7 @@ import tools.jackson.databind.json.JsonMapper;
             "notifications.enabled=true",
             "event.cache.enabled=false"
         })
-@Import({PostgresTestConfiguration.class, KafkaTestConfiguration.class})
+@Import({PostgresTestConfiguration.class, KafkaTestConfiguration.class, DistributedWorkflowE2ETest.Traces.class})
 @DirtiesContext
 class DistributedWorkflowE2ETest {
     private static final Duration TIMEOUT = Duration.ofSeconds(30);
@@ -63,8 +73,26 @@ class DistributedWorkflowE2ETest {
     private static final TopicPartition PARTITION = new TopicPartition(TOPIC, 0);
     private static final Outcome CREATED = new Outcome("event.created", null, null);
 
+    @TestConfiguration(proxyBeanMethods = false)
+    static class Traces {
+        private final InMemorySpanExporter exporter = InMemorySpanExporter.create();
+
+        @Bean
+        SpanProcessor captureWorkflowSpans() {
+            return SimpleSpanProcessor.create(exporter);
+        }
+    }
+
+    @Autowired
+    private Traces traces;
+
+    private final List<String> publishedParents = new ArrayList<>();
+    private String requestTrace;
+
     @DynamicPropertySource
     static void isolateKafka(DynamicPropertyRegistry properties) {
+        properties.add("management.tracing.export.enabled", () -> true);
+        properties.add("management.opentelemetry.enabled", () -> true);
         properties.add("outbox.publisher.topic", () -> TOPIC);
         properties.add("notifications.group-id", () -> GROUP);
         properties.add("notifications.dead-letter-topic", () -> TOPIC + ".dlt");
@@ -234,6 +262,45 @@ class DistributedWorkflowE2ETest {
         verifyDelivery(
                 List.of(CREATED, new Outcome("registration.confirmed", "REGISTRATION_CONFIRMED", participant)), replay);
         assertEquals(original, confirmationId());
+        await().atMost(TIMEOUT).untilAsserted(() -> verifyAttemptSpans(original, replay));
+    }
+
+    private void verifyAttemptSpans(UUID original, boolean replay) {
+        var stored = jdbc.sql("SELECT traceparent FROM outbox_messages WHERE id = ?")
+                .param(original)
+                .query(String.class)
+                .single();
+        assertNotNull(stored);
+        assertEquals(requestTrace, stored.split("-")[1]);
+        String parent = stored.split("-")[2];
+        var spans = traces.exporter.getFinishedSpanItems().stream()
+                .filter(span -> span.getTraceId().equals(requestTrace))
+                .toList();
+        assertTrue(spans.stream().anyMatch(span -> span.getKind() == SpanKind.SERVER));
+        assertTrue(spans.stream().anyMatch(span -> span.getSpanId().equals(parent)));
+        var attempts = spans.stream()
+                .filter(span -> span.getName().equals("outbox.publish"))
+                .toList();
+        assertTrue(attempts.size() >= 2);
+        assertEquals(
+                attempts.size(),
+                attempts.stream().map(span -> span.getSpanId()).distinct().count());
+        assertTrue(attempts.stream().allMatch(span -> span.getParentSpanId().equals(parent)));
+        assertEquals(StatusCode.ERROR, attempts.getFirst().getStatus().getStatusCode());
+        assertNotEquals(StatusCode.ERROR, attempts.getLast().getStatus().getStatusCode());
+
+        // The first delivery is event.created from a separate HTTP request.
+        assertNotEquals(requestTrace, publishedParents.getFirst().split("-")[1]);
+        var delivered = publishedParents.subList(1, publishedParents.size());
+        assertEquals(replay ? 2 : 1, delivered.stream().distinct().count());
+        for (String header : delivered) {
+            assertEquals(requestTrace, header.split("-")[1]);
+            String producer = header.split("-")[2];
+            assertTrue(attempts.stream().anyMatch(span -> span.getSpanId().equals(producer)));
+            assertTrue(spans.stream()
+                    .anyMatch(span -> span.getName().equals("notifications.process")
+                            && span.getParentSpanId().equals(producer)));
+        }
     }
 
     private void awaitPublished(int count) {
@@ -261,7 +328,15 @@ class DistributedWorkflowE2ETest {
         await().atMost(TIMEOUT).until(() -> {
             for (var record : observer.poll(Duration.ofMillis(200))) {
                 assertEquals(eventId.toString(), record.key());
+                var headers = record.headers();
+                assertNull(headers.lastHeader("baggage"));
+                assertNull(headers.lastHeader("tracestate"));
+                var trace = headers.lastHeader("traceparent");
+                assertNotNull(trace);
+                publishedParents.add(new String(trace.value(), StandardCharsets.US_ASCII));
                 var envelope = json.readTree(record.value());
+                assertFalse(envelope.has("traceparent"));
+                assertFalse(envelope.get("payload").has("traceparent"));
                 assertEquals(eventId.toString(), envelope.get("eventId").asString());
                 received.add(new Message(
                         UUID.fromString(envelope.get("id").asString()),
@@ -359,7 +434,11 @@ class DistributedWorkflowE2ETest {
 
     private String request(UUID actor, String method, String suffix, String body, int expected) throws Exception {
         var uri = URI.create("http://localhost:" + port + "/api/v1/events" + suffix);
+        requestTrace = UUID.randomUUID().toString().replace("-", "");
         var request = HttpRequest.newBuilder(uri)
+                .header("traceparent", "00-" + requestTrace + "-0123456789abcdef-01")
+                .header("baggage", "test=discard")
+                .header("tracestate", "test=discard")
                 .timeout(TIMEOUT)
                 .header("Authorization", tokens.bearer(actor, actor.equals(organizer) ? "ORGANIZER" : "PARTICIPANT"))
                 .header("Content-Type", "application/json")

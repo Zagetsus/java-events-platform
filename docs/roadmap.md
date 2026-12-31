@@ -82,7 +82,7 @@
   - [x] 5.2A — [JWT authentication and endpoint roles](architecture/ADR/0010-delegate-authentication-and-authorize-jwt-requests.md).
   - [x] 5.2B — Bind operations to the authenticated subject and enforce [resource ownership](../README.md#resource-ownership)
   - [x] 5.2C — [Local Keycloak integration and manual security E2E](operations/identity-provider.md#manual-security-e2e)
-- [ ] Introduce distributed tracing
+- [x] 5.3 — [Distributed tracing](architecture/ADR/0011-propagate-w3c-trace-context.md) across HTTP, the outbox, Kafka and notifications
 - [ ] Establish metrics collection and centralized logging
 - [ ] Configure monitoring dashboards and alerting
 - [ ] Implement continuous delivery
