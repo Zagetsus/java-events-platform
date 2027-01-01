@@ -1,0 +1,95 @@
+name: java-events-monitoring
+
+services:
+  collector:
+    build: ./config/monitoring/collector
+    user: "${MONITORING_UID:-1000}:${MONITORING_GID:-1000}"
+    command: ["--config=/etc/otel/metrics.yaml"]
+    ports:
+      - "127.0.0.1:4319:4318"
+    volumes:
+      - ./.monitoring/logs:/app-logs:ro
+      - ./.monitoring/offsets:/offsets
+      - ./config/monitoring/collector/metrics.yaml:/etc/otel/metrics.yaml:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:13133/"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    depends_on:
+      collector:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./config/monitoring/prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  loki:
+    build:
+      context: ./config/monitoring/storage
+      target: loki
+    command: ["-config.file=/etc/loki.yaml"]
+    volumes:
+      - ./config/monitoring/storage/loki.yaml:/etc/loki.yaml:ro
+      - loki-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3100/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  tempo:
+    build:
+      context: ./config/monitoring/storage
+      target: tempo
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./config/monitoring/storage/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3200/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_password
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    secrets: [grafana_password]
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./config/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./config/monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+
+secrets:
+  grafana_password:
+    file: ./.monitoring/grafana_password
+
+volumes:
+  prometheus-data:
+  grafana-data:
+  loki-data:
+  tempo-data:

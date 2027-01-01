@@ -101,18 +101,22 @@ class OutboxPublisherIntegrationTest {
     @Test
     void shouldSamplePendingAndDeferredMessagesTogetherAndRetainLastGoodSample() {
         assertNull(registry.find("events.outbox.pending").gauge());
+        assertNull(registry.find("events.outbox.sample.timestamp").gauge());
         var meters = new SimpleMeterRegistry();
         var clock = mock(Clock.class);
         var database = spy(jdbc);
         var backlog = new OutboxBacklog(database, clock, meters);
         var pending = meters.get("events.outbox.pending").gauge();
         var age = meters.get("events.outbox.oldest.pending.age").gauge();
+        var sampled = meters.get("events.outbox.sample.timestamp").gauge();
+        assertTrue(Double.isNaN(sampled.value()));
         assertTrue(Double.isNaN(pending.value()));
         assertTrue(Double.isNaN(age.value()));
         when(clock.instant()).thenReturn(Instant.EPOCH);
         backlog.refreshIfDue();
         assertEquals(0, pending.value());
         assertEquals(0, age.value());
+        assertEquals(0, sampled.value());
 
         var deferred = createEvent();
         jdbc.sql("""
@@ -131,6 +135,7 @@ class OutboxPublisherIntegrationTest {
         when(clock.instant()).thenReturn(Instant.EPOCH.plusSeconds(15));
         backlog.refreshIfDue();
         assertEquals(2, pending.value());
+        assertEquals(15, sampled.value());
         double sampledAge = age.value();
         assertEquals(120, sampledAge, 10);
         verify(database, times(2)).sql(anyString());
@@ -142,6 +147,8 @@ class OutboxPublisherIntegrationTest {
         verify(database, times(3)).sql(anyString());
         assertEquals(2, pending.value());
         assertEquals(sampledAge, age.value());
+        assertEquals(15, sampled.value());
+        verify(database, times(3)).sql(anyString());
         meters.getMeters().forEach(meter -> assertTrue(meter.getId().getTags().isEmpty()));
     }
 

@@ -14,7 +14,12 @@
         "NOTIFICATIONS_ENABLED": "true",
         "EVENT_CACHE_ENABLED": "true",
         "JWT_ISSUER_URI": "https://localhost:8443/realms/java-events",
-        "JWT_JWK_SET_URI": "https://localhost:8443/realms/java-events/protocol/openid-connect/certs"
-      }    }
+        "JWT_JWK_SET_URI": "https://localhost:8443/realms/java-events/protocol/openid-connect/certs",
+        "OTLP_METRICS_ENABLED":"true",
+        "OTLP_TRACES_ENABLED": "true",
+        "SPRING_PROFILES_INCLUDE": "local-logs",
+        "TRACING_SAMPLING_PROBABILITY": "1"
+      }
+    }
   ]
 }

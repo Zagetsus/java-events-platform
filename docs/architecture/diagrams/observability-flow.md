@@ -120,54 +120,35 @@ flowchart LR
 This example shows a failed first attempt and a successful retry.
 Both attempts share the original request parent.
 
-## Planned Observability Stack
+## Optional Local Monitoring
 
 ```mermaid
 flowchart LR
-
-    APP["Java Events Platform"] --> MIC["Micrometer"]
-    APP --> LOG["Structured Logs"]
-    MIC --> ACT["Actuator Metrics"]
-
-    subgraph PLANNED["Future Observability Infrastructure"]
-        ENDPOINT["Prometheus Export Endpoint"]
-        PROM["Prometheus"]
-        COL["Log Collector"]
-        LOKI["Loki"]
-        TEMPO["Tempo"]
-        GF["Grafana"]
-        ALERT["Alerting"]
+    METERS["Micrometer"] --> ACT["Protected Actuator metrics"]
+    METERS -->|Opt-in OTLP HTTP · 4319| COL
+    TRACES["Sampled spans"] -->|OTLP HTTP · 4319| COL
+    LOGS["Application JSON"] -->|Read-only filelog| COL
+    subgraph MON["Independent monitoring project"]
+        COL["OpenTelemetry Collector"]
+        PROM["Prometheus"] -->|Scrape · 8889| COL
+        PROM --> RULES["Local alert rules"]
+        GF["Grafana"] -->|Query| PROM
+        COL -->|Logs| LOKI["Loki"]
+        COL -->|Traces| TEMPO["Tempo"]
+        GF -->|LogQL| LOKI
+        GF -->|TraceQL| TEMPO
     end
-
-    MIC -.-> ENDPOINT
-    PROM -.->|Scrape| ENDPOINT
-
-    LOG -.-> COL
-    COL -.-> LOKI
-
-    APP --> OTEL["OpenTelemetry"]
-    OTEL -.-> TEMPO
-
-    GF -.->|Query| PROM
-    GF -.->|Query| LOKI
-    GF -.->|Query| TEMPO
-    GF -.-> ALERT
-
-    classDef current fill:#163628,stroke:#238636,color:#F5F5F5
-    classDef planned fill:#32151B,stroke:#9E1B32,color:#F5F5F5
-
-    class APP,MIC,LOG,ACT,OTEL current
-    class ENDPOINT,PROM,COL,LOKI,TEMPO,GF,ALERT planned
+    DEV["Developer"] -->|Local sign-in · 3000| GF
+    DEV -->|Local UI · 9090| PROM
+    classDef local fill:#32151B,stroke:#9E1B32,color:#F5F5F5
+    classDef storage fill:#172637,stroke:#7DA6D9,color:#F5F5F5
+    class METERS,ACT,GF local
+    class PROM,COL,RULES,LOKI,TEMPO storage
 ```
 
-Green components are currently implemented.
-Red components and dashed connections represent planned infrastructure.
-
-The current application exposes metrics through Actuator, but
-does not yet expose a configured Prometheus scrape endpoint.
-
-The final telemetry pipeline and deployment configuration will
-be established during the production readiness phase.
+Only the Collector receives application metrics. Prometheus never needs a
+JWT or network access to Actuator. Metrics and traces share a receiver with independent switches.
+See [Monitoring operations](../../operations/monitoring.md).
 
 ## Related Documentation
 

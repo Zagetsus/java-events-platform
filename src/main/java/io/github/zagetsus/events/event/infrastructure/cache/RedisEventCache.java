@@ -2,6 +2,7 @@ package io.github.zagetsus.events.event.infrastructure.cache;
 
 import io.github.zagetsus.events.event.application.model.EventDetails;
 import io.github.zagetsus.events.event.application.port.in.GetEventUseCase;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -28,13 +29,15 @@ public class RedisEventCache {
 
     private final StringRedisTemplate redis;
     private final Duration ttl;
+    private final MeterRegistry meters;
 
-    public RedisEventCache(StringRedisTemplate redis, @Value("${event.cache.ttl}") Duration ttl) {
+    public RedisEventCache(StringRedisTemplate redis, @Value("${event.cache.ttl}") Duration ttl, MeterRegistry meters) {
         if (ttl.toMillis() < 1) {
             throw new IllegalArgumentException("Event cache TTL must be at least one millisecond");
         }
         this.redis = redis;
         this.ttl = ttl;
+        this.meters = meters;
     }
 
     public EventDetails get(UUID id, GetEventUseCase query) {
@@ -46,6 +49,7 @@ public class RedisEventCache {
         try {
             value = redis.opsForValue().get(key);
         } catch (RuntimeException failure) {
+            count("read", "failed");
             LOGGER.warn("Event cache read failed for {}", id, failure);
             // Avoid a second Redis timeout on the same request.
             return query.execute(id);
@@ -56,17 +60,21 @@ public class RedisEventCache {
                 if (cached.id().equals(id)
                         && cached.capacity() > 0
                         && !cached.title().isBlank()) {
+                    count("read", "hit");
                     return cached;
                 }
             } catch (RuntimeException failure) {
                 LOGGER.warn("Invalid cached event details for {}", id, failure);
             }
         }
+        count("read", value == null ? "miss" : "corrupt");
 
         var details = query.execute(id);
         try {
             redis.opsForValue().set(key, JSON.writeValueAsString(details), ttl);
+            count("write", "stored");
         } catch (RuntimeException failure) {
+            count("write", "failed");
             LOGGER.warn("Event cache write failed for {}", id, failure);
         }
         return details;
@@ -77,12 +85,22 @@ public class RedisEventCache {
             @Override
             public void afterCommit() {
                 try {
-                    redis.delete(key(id));
+                    count("evict", Boolean.TRUE.equals(redis.delete(key(id))) ? "removed" : "absent");
                 } catch (RuntimeException failure) {
+                    count("evict", "failed");
                     LOGGER.warn("Event cache eviction failed for {}", id, failure);
                 }
             }
         });
+    }
+
+    private void count(String operation, String outcome) {
+        try {
+            meters.counter("events.cache.operations.total", "operation", operation, "outcome", outcome)
+                    .increment();
+        } catch (RuntimeException failure) {
+            LOGGER.warn("Unable to record event cache telemetry");
+        }
     }
 
     private String key(UUID id) {

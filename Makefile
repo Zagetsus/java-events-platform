@@ -18,6 +18,7 @@ help:
 	@echo "make ps       List containers"
 	@echo "make db       Open PostgreSQL console"
 	@echo "make idp-setup / idp-up / idp-down / idp-ps   Optional local Keycloak"
+	@echo "make monitoring-up / monitoring-down / monitoring-ps   Optional local dashboards"
 
 run:
 	./gradlew bootRun
@@ -70,3 +71,18 @@ idp-down:
 
 idp-ps:
 	$(IDP_COMPOSE) ps
+
+.PHONY: monitoring-up monitoring-down monitoring-ps
+MONITORING_COMPOSE = MONITORING_UID=$(shell id -u) MONITORING_GID=$(shell id -g) docker compose -f compose.monitoring.yaml
+
+monitoring-up:
+	@mkdir -p .monitoring && chmod 700 .monitoring
+	@mkdir -p .monitoring/logs .monitoring/offsets && chmod 700 .monitoring/logs .monitoring/offsets
+	@test -s .monitoring/grafana_password || (openssl rand -hex 24 > .monitoring/grafana_password && chmod 644 .monitoring/grafana_password)
+	$(MONITORING_COMPOSE) up -d --build --wait
+
+monitoring-down:
+	$(MONITORING_COMPOSE) down
+
+monitoring-ps:
+	$(MONITORING_COMPOSE) ps

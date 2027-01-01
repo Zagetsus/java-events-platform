@@ -1,0 +1,9 @@
+apiVersion: 1
+providers:
+  - name: Java Events Platform
+    folder: THE WOLF
+    type: file
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/dashboards

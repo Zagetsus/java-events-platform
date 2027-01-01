@@ -1,0 +1,59 @@
+extensions:
+  health_check:
+    endpoint: 127.0.0.1:13133
+  file_storage:
+    directory: /offsets
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+  filelog/events:
+    include: [/app-logs/events.json, /app-logs/events.*.*.json]
+    include_file_name: false
+    start_at: beginning
+    storage: file_storage
+    retry_on_failure:
+      enabled: true
+    operators:
+      - type: json_parser
+        parse_to: body
+        on_error: drop_quiet
+        timestamp:
+          parse_from: 'body["@timestamp"]'
+          layout_type: gotime
+          layout: '2006-01-02T15:04:05.999999999Z07:00'
+      - type: add
+        field: resource["service.name"]
+        value: java-events-platform
+
+processors:
+  transform/events:
+    error_mode: propagate
+    log_statements:
+      - keep_keys(log.body, ["@timestamp", "logger_name", "level", "message", "traceId", "spanId", "operation", "outcome", "reason", "duration_ms", "messageId", "eventId"])
+
+exporters:
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    translation_strategy: UnderscoreEscapingWithoutSuffixes
+    metric_expiration: 1m
+  otlp_http/tempo:
+    endpoint: http://tempo:4318
+  otlp_http/loki:
+    endpoint: http://loki:3100/otlp
+
+service:
+  extensions: [health_check, file_storage]
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      exporters: [prometheus]
+    traces:
+      receivers: [otlp]
+      exporters: [otlp_http/tempo]
+    logs:
+      receivers: [filelog/events]
+      processors: [transform/events]
+      exporters: [otlp_http/loki]

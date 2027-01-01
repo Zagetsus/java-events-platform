@@ -1,0 +1,49 @@
+groups:
+  - name: java-events-platform
+    rules:
+      - alert: EventsHttpErrors
+        expr: |
+          sum(rate(http_server_requests_count{application="java-events-platform",status=~"5.."}[5m]))
+          / sum(rate(http_server_requests_count{application="java-events-platform"}[5m])) > 0.05
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Over 5% of HTTP requests returned 5xx. Inspect traffic volume and application logs.
+
+      - alert: EventsOutboxGrowing
+        expr: |
+          delta((max(events_outbox_pending{application="java-events-platform"}))[10m:15s]) > 100
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Pending messages grew by over 100 in ten minutes. Check broker acknowledgments and retries.
+
+      - alert: EventsOutboxAging
+        expr: max(events_outbox_oldest_pending_age{application="java-events-platform"}) > 300
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: A pending message is over five minutes old. Inspect blocked predecessors and sample freshness.
+
+      - alert: EventsOutboxSampleStale
+        expr: time() - max(events_outbox_sample_timestamp{application="java-events-platform"}) > 90
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: No recent successful backlog sample. Inspect publisher cycles and database connectivity.
+
+      - alert: EventsNotificationFailures
+        expr: |
+          sum(increase({__name__=~"events_notifications_(processing|deadletter)_total",
+                        application="java-events-platform",outcome="failed"}[5m])) > 0
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: Notification processing or dead-letter publication failed. Check inbox and Kafka logs.
+
+      - alert: EventsTelemetryMissing
+        expr: absent(process_uptime{application="java-events-platform"})
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: Application telemetry missing. Check OTLP export and the collector scrape target.
