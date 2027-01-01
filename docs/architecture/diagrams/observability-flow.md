@@ -126,22 +126,28 @@ Both attempts share the original request parent.
 flowchart LR
     METERS["Micrometer"] --> ACT["Protected Actuator metrics"]
     METERS -->|Opt-in OTLP HTTP · 4319| COL
+    TRACES["Sampled spans"] -->|OTLP HTTP · 4319| COL
+    LOGS["Application JSON"] -->|Read-only filelog| COL
     subgraph MON["Independent monitoring project"]
         COL["OpenTelemetry Collector"]
         PROM["Prometheus"] -->|Scrape · 8889| COL
         PROM --> RULES["Local alert rules"]
         GF["Grafana"] -->|Query| PROM
+        COL -->|Logs| LOKI["Loki"]
+        COL -->|Traces| TEMPO["Tempo"]
+        GF -->|LogQL| LOKI
+        GF -->|TraceQL| TEMPO
     end
     DEV["Developer"] -->|Local sign-in · 3000| GF
     DEV -->|Local UI · 9090| PROM
     classDef local fill:#32151B,stroke:#9E1B32,color:#F5F5F5
     classDef storage fill:#172637,stroke:#7DA6D9,color:#F5F5F5
     class METERS,ACT,GF local
-    class PROM,COL,RULES storage
+    class PROM,COL,RULES,LOKI,TEMPO storage
 ```
 
 Only the Collector receives application metrics. Prometheus never needs a
-JWT or network access to Actuator. Trace export remains separate.
+JWT or network access to Actuator. Metrics and traces share a receiver with independent switches.
 See [Monitoring operations](../../operations/monitoring.md).
 
 ## Related Documentation

@@ -119,13 +119,22 @@ See the [project roadmap](docs/roadmap.md) for detailed milestones.
 
 ### Optional local monitoring
 
-Run `make monitoring-up`, then launch the application with
-`OTLP_METRICS_ENABLED=true` in your local environment. Sign in to
+Run `make monitoring-up` before starting the application. Enable each
+signal independently in your local IDE configuration.
+
+| Signal | Environment variable |
+|---|---|
+| Metrics | `OTLP_METRICS_ENABLED=true` |
+| Traces | `OTLP_TRACES_ENABLED=true` |
+| Application JSON logs | `SPRING_PROFILES_INCLUDE=local-logs` |
+
+Sign in to
 [Grafana](http://localhost:3000) as `admin` using the password in
 `.monitoring/grafana_password`. Open **Dashboards → THE WOLF**.
 Use `make monitoring-ps` and `make monitoring-down` independently of
 the business services. Export is disabled by default.
-See [setup, dashboards and alert guidance](docs/operations/monitoring.md).
+Use [Grafana Explore](docs/operations/monitoring.md#investigate-a-workflow)
+to follow a log into Tempo or find related Loki records from a span.
 
 ## Architecture
 
@@ -186,15 +195,9 @@ and the Architecture Decision Records for further details.
 | Micrometer | Application and business metrics |
 | Micrometer Tracing + OpenTelemetry | W3C trace propagation and optional OTLP export |
 | SLF4J | Structured application logging |
-| OpenTelemetry Collector | Optional OTLP metrics receiver |
+| OpenTelemetry Collector | OTLP metrics and traces, application file collection |
 | Prometheus and Grafana | Local metrics storage, rules and dashboards |
-
-### Planned Technologies
-
-- Loki
-- Tempo
-
-Planned technologies are not required to run the current implementation.
+| Loki and Tempo | Local log and trace storage with Grafana correlation |
 
 ## Getting Started
 
@@ -420,6 +423,7 @@ available reports even when a later task could not run.
 - [ADR-0010 — Delegated authentication and JWT authorization](docs/architecture/ADR/0010-delegate-authentication-and-authorize-jwt-requests.md)
 - [ADR-0011 — W3C trace propagation](docs/architecture/ADR/0011-propagate-w3c-trace-context.md)
 - [ADR-0012 — Centralized metrics](docs/architecture/ADR/0012-centralize-metrics-through-otlp.md)
+- [ADR-0013 — Local logs and traces](docs/architecture/ADR/0013-correlate-local-logs-and-traces.md)
 
 ### Domain
 
@@ -446,7 +450,7 @@ The platform is under active development and is not yet intended
 for production deployment.
 
 Production identity provider provisioning, external notification delivery,
-centralized logging and production deployment workflows are not yet
+external alert delivery and production deployment workflows are not yet
 fully implemented.
 
 Keep management endpoints on a restricted network and use HTTPS for bearer requests.

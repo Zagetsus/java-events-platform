@@ -3,10 +3,13 @@ name: java-events-monitoring
 services:
   collector:
     build: ./config/monitoring/collector
+    user: "${MONITORING_UID:-1000}:${MONITORING_GID:-1000}"
     command: ["--config=/etc/otel/metrics.yaml"]
     ports:
       - "127.0.0.1:4319:4318"
     volumes:
+      - ./.monitoring/logs:/app-logs:ro
+      - ./.monitoring/offsets:/offsets
       - ./config/monitoring/collector/metrics.yaml:/etc/otel/metrics.yaml:ro
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:13133/"]
@@ -29,6 +32,34 @@ services:
       interval: 10s
       timeout: 3s
       retries: 6
+
+  loki:
+    build:
+      context: ./config/monitoring/storage
+      target: loki
+    command: ["-config.file=/etc/loki.yaml"]
+    volumes:
+      - ./config/monitoring/storage/loki.yaml:/etc/loki.yaml:ro
+      - loki-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3100/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  tempo:
+    build:
+      context: ./config/monitoring/storage
+      target: tempo
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./config/monitoring/storage/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3200/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
 
   grafana:
     image: grafana/grafana:13.4.1
@@ -60,3 +91,5 @@ secrets:
 volumes:
   prometheus-data:
   grafana-data:
+  loki-data:
+  tempo-data:

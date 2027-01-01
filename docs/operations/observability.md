@@ -12,9 +12,12 @@ use cases.
 
 ## Centralized metrics
 
-[Local monitoring](monitoring.md) is optional. Metrics push to a separate
+[Local monitoring](monitoring.md) is optional. Metrics push to the shared
 Collector receiver when `OTLP_METRICS_ENABLED=true`. Trace export has its
 own switch and endpoint. The shared IDE launchers enable neither exporter.
+
+The optional `local-logs` profile adds rolling Logstash JSON files for Loki.
+See [Explore](monitoring.md#investigate-a-workflow) for correlation with Tempo.
 
 ## Distributed tracing
 
@@ -26,7 +29,7 @@ with these environment variables.
 |---|---|---|
 | `TRACING_SAMPLING_PROBABILITY` | `0.1` | Fraction of locally rooted traces sampled, from 0 to 1 |
 | `OTLP_TRACES_ENABLED` | `false` | Enable batched OTLP/HTTP trace export |
-| `OTLP_TRACES_ENDPOINT` | `http://localhost:4318/v1/traces` | Full HTTP protobuf traces endpoint |
+| `OTLP_TRACES_ENDPOINT` | `http://127.0.0.1:4319/v1/traces` | Full HTTP protobuf traces endpoint |
 
 For a short local session with an existing collector, set
 `OTLP_TRACES_ENABLED=true` and `TRACING_SAMPLING_PROBABILITY=1` before
@@ -484,15 +487,12 @@ as the authoritative source for participant registration counts.
 
 Restrict management network access and use HTTPS outside local development.
 
-Prometheus retains exported samples in a local volume. Centralized log aggregation,
-trace storage and external alert delivery remain outside this setup.
+Prometheus retains exported samples in a local volume. Loki and Tempo retain local logs and traces. External alert delivery remains out of scope.
 
 ## Planned Evolution
 
 | Component | Responsibility |
 |-----------|----------------|
-| Loki | Centralized log storage and querying |
-| Tempo | Distributed trace storage and querying |
 | Alert delivery | Routing incident notifications to external providers |
 
 The future observability architecture will be established

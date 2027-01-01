@@ -114,6 +114,7 @@ transaction without triggering promotion.
 | [ADR-0010](ADR/0010-delegate-authentication-and-authorize-jwt-requests.md) | Delegated authentication and JWT authorization |
 | [ADR-0011](ADR/0011-propagate-w3c-trace-context.md) | Distributed tracing across messaging |
 | [ADR-0012](ADR/0012-centralize-metrics-through-otlp.md) | Centralized metrics through OTLP |
+| [ADR-0013](ADR/0013-correlate-local-logs-and-traces.md) | Local log and trace correlation |
 
 ## Evolution Strategy
 
@@ -123,7 +124,7 @@ External delivery is outside the current notification workflow.
 
 Event details may be cached in Redis outside transactions.
 Micrometer Tracing and OpenTelemetry connect HTTP requests to Kafka
-deliveries through the outbox. The optional [monitoring stack](../operations/monitoring.md) stores metrics and provisions dashboards.
+deliveries through the outbox. The optional [monitoring stack](../operations/monitoring.md) stores metrics, logs and traces and provisions Grafana.
 
 ---
 

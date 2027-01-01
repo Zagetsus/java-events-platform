@@ -7,6 +7,9 @@
       <env name="NOTIFICATIONS_ENABLED" value="true" />
       <env name="OUTBOX_PUBLISHER_ENABLED" value="true" />
       <env name="OTLP_METRICS_ENABLED" value="true" />
+      <env name="OTLP_TRACES_ENABLED" value="true" />
+      <env name="SPRING_PROFILES_INCLUDE" value="local-logs" />
+      <env name="TRACING_SAMPLING_PROBABILITY" value="1" />
     </envs>
     <module name="java-events-platform.main" />
     <option name="SPRING_BOOT_MAIN_CLASS" value="io.github.zagetsus.events.JavaEventsPlatformApplication" />

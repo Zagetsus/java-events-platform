@@ -24,6 +24,35 @@ class MonitoringConfigurationTest {
             .withBean(OtlpMetricsSender.class, () -> mock(OtlpMetricsSender.class));
 
     @Test
+    void logsAndTracesAreOptInWithTheSharedCollectorAsDefault() {
+        runner.run(context -> {
+            var environment = context.getEnvironment();
+            assertEquals("false", environment.getProperty("management.tracing.export.otlp.enabled"));
+            assertEquals(
+                    "http://127.0.0.1:4319/v1/traces",
+                    environment.getProperty("management.opentelemetry.tracing.export.otlp.endpoint"));
+            assertEquals("logstash", environment.getProperty("logging.structured.format.console"));
+            assertNull(environment.getProperty("logging.file.name"));
+        });
+    }
+
+    @Test
+    void localLoggingPreservesConsoleAndCustomTraceDestination() {
+        var endpoint = "https://collector.example.test/v1/traces";
+        runner.withPropertyValues("spring.profiles.active=local-logs", "OTLP_TRACES_ENDPOINT=" + endpoint)
+                .run(context -> {
+                    var environment = context.getEnvironment();
+                    assertEquals(
+                            endpoint, environment.getProperty("management.opentelemetry.tracing.export.otlp.endpoint"));
+                    assertEquals("logstash", environment.getProperty("logging.structured.format.console"));
+                    assertEquals("logstash", environment.getProperty("logging.structured.format.file"));
+                    assertEquals(".monitoring/logs/events.json", environment.getProperty("logging.file.name"));
+                    assertEquals("false", environment.getProperty("management.tracing.export.otlp.enabled"));
+                    assertTrue(context.getBeansOfType(OtlpMeterRegistry.class).isEmpty());
+                });
+    }
+
+    @Test
     void traceExportDoesNotEnableMetricExportOrExposeNewEndpoints() {
         runner.withPropertyValues("OTLP_TRACES_ENABLED=true").run(context -> {
             assertNull(context.getStartupFailure());

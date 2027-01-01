@@ -73,10 +73,11 @@ idp-ps:
 	$(IDP_COMPOSE) ps
 
 .PHONY: monitoring-up monitoring-down monitoring-ps
-MONITORING_COMPOSE = docker compose -f compose.monitoring.yaml
+MONITORING_COMPOSE = MONITORING_UID=$(shell id -u) MONITORING_GID=$(shell id -g) docker compose -f compose.monitoring.yaml
 
 monitoring-up:
 	@mkdir -p .monitoring && chmod 700 .monitoring
+	@mkdir -p .monitoring/logs .monitoring/offsets && chmod 700 .monitoring/logs .monitoring/offsets
 	@test -s .monitoring/grafana_password || (openssl rand -hex 24 > .monitoring/grafana_password && chmod 644 .monitoring/grafana_password)
 	$(MONITORING_COMPOSE) up -d --build --wait
 

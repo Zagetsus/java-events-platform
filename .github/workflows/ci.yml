@@ -37,7 +37,7 @@ jobs:
           test -x ./gradlew || { echo "::error::Gradle wrapper must be executable"; exit 1; }
           docker version
 
-      - name: Validate monitoring configuration without starting services
+      - name: Validate metrics, logs, traces and Grafana links without starting services
         run: |
           file=prometheus-3.17.0.linux-amd64.tar.gz
           curl -fsSL --retry 3 "https://github.com/prometheus/prometheus/releases/download/v3.17.0/$file" -o "$RUNNER_TEMP/$file"

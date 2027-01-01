@@ -83,9 +83,9 @@
   - [x] 5.2B — Bind operations to the authenticated subject and enforce [resource ownership](../README.md#resource-ownership)
   - [x] 5.2C — [Local Keycloak integration and manual security E2E](operations/identity-provider.md#manual-security-e2e)
 - [x] 5.3 — [Distributed tracing](architecture/ADR/0011-propagate-w3c-trace-context.md) across HTTP, the outbox, Kafka and notifications
-- [ ] 5.4 — Centralized observability
+- [x] 5.4 — Centralized observability
   - [x] 5.4A — [Centralized metrics, dashboards and initial alert rules](operations/monitoring.md)
-  - [ ] 5.4B — Centralized logging and trace storage
+  - [x] 5.4B — [Centralized logs, trace storage and correlation](operations/monitoring.md#investigate-a-workflow)
 - [ ] Implement continuous delivery
 - [ ] Perform load and stress testing
 - [ ] Define service-level objectives (SLOs)
