@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- [Local k6 performance testing](docs/operations/performance.md) with authenticated
+  smoke, event reads, registration cycles, capacity contention and Redis comparisons.
+  The runner checks persisted participation in PostgreSQL. CI runs offline configuration
+  tests only.
+
 - Optional local Loki and Tempo storage, scoped JSON file collection and
   bidirectional Grafana Explore links. See the [investigation guide](docs/operations/monitoring.md#investigate-a-workflow).
 - OTLP traces now default to the shared receiver on port 4319.

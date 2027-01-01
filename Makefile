@@ -19,6 +19,9 @@ help:
 	@echo "make db       Open PostgreSQL console"
 	@echo "make idp-setup / idp-up / idp-down / idp-ps   Optional local Keycloak"
 	@echo "make monitoring-up / monitoring-down / monitoring-ps   Optional local dashboards"
+	@echo "make perf-install / perf-health   Install native k6 or check host and runner connectivity"
+	@echo "make perf-check / perf-auth   Validate k6 plans or enter local access tokens"
+	@echo "make perf-smoke / perf-read / perf-register / perf-capacity / perf-cache-on / perf-cache-off"
 
 run:
 	./gradlew bootRun
@@ -86,3 +89,13 @@ monitoring-down:
 
 monitoring-ps:
 	$(MONITORING_COMPOSE) ps
+
+PERF_TARGETS = perf-smoke perf-read perf-register perf-capacity perf-cache-on perf-cache-off
+.PHONY: perf-check perf-install perf-health perf-auth $(PERF_TARGETS)
+
+perf-check:
+	python3 -B -m unittest discover -s performance
+	python3 -B performance/run.py check
+
+perf-install perf-health perf-auth $(PERF_TARGETS):
+	python3 -B performance/run.py $(@:perf-%=%)

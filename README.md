@@ -343,6 +343,15 @@ The Makefile provides a consistent interface for common development tasks.
 | `make ps` | List running containers |
 | `make db` | Open the PostgreSQL console |
 
+### Local performance testing
+
+On WSL, run `make perf-install` once for native k6. With the API running,
+`make perf-health` checks host and runner connectivity. Run `make perf-check` to validate the pinned k6 plans without accessing
+the application. Use [Performance and load testing](docs/operations/performance.md)
+for secure token entry, authenticated smoke, read and registration load,
+limited-capacity contention and matched Redis comparisons. Only offline
+configuration tests run in CI. The existing IDE launchers are sufficient.
+
 ### Quality Gates
 
 Use Java 25 and a running Docker engine. Testcontainers starts isolated

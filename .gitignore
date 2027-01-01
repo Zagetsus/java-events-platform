@@ -17,3 +17,6 @@ build/
 
 # Local monitoring bootstrap secrets
 /.monitoring/
+
+# Local k6 credentials and reports
+/.performance/

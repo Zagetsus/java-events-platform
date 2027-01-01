@@ -87,7 +87,9 @@
   - [x] 5.4A — [Centralized metrics, dashboards and initial alert rules](operations/monitoring.md)
   - [x] 5.4B — [Centralized logs, trace storage and correlation](operations/monitoring.md#investigate-a-workflow)
 - [ ] Implement continuous delivery
-- [ ] Perform load and stress testing
+- [ ] 5.5 — Performance and resilience testing
+  - [x] 5.5A — [Authenticated k6 workloads and persisted capacity checks](operations/performance.md)
+  - [ ] 5.5B — Resilience and dependency outage testing
 - [ ] Define service-level objectives (SLOs)
 
 ---
