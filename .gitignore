@@ -14,3 +14,6 @@ build/
 
 # Local Keycloak TLS material and bootstrap credentials
 /.keycloak/
+
+# Local monitoring bootstrap secrets
+/.monitoring/

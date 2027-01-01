@@ -11,13 +11,17 @@ public final class OutboxBacklog {
     private final JdbcClient jdbc;
     private final Clock clock;
     private Instant nextSample = Instant.MIN;
-    private volatile Snapshot snapshot = new Snapshot(Double.NaN, Double.NaN);
+    private volatile Snapshot snapshot = new Snapshot(Double.NaN, Double.NaN, Double.NaN);
 
     public OutboxBacklog(JdbcClient jdbc, Clock clock, MeterRegistry registry) {
         this.jdbc = jdbc;
         this.clock = clock;
         Gauge.builder("events.outbox.pending", this, backlog -> backlog.snapshot.count())
                 .baseUnit("messages")
+                .register(registry);
+        Gauge.builder("events.outbox.sample.timestamp", this, backlog -> backlog.snapshot.timestamp())
+                .description("Unix time of the last successful outbox backlog sample")
+                .baseUnit("seconds")
                 .register(registry);
         Gauge.builder("events.outbox.oldest.pending.age", this, backlog -> backlog.snapshot.age())
                 .baseUnit("seconds")
@@ -35,7 +39,7 @@ public final class OutboxBacklog {
                     SELECT count(*), greatest(0, extract(epoch FROM current_timestamp - min(created_at)))
                     FROM outbox_messages WHERE published_at IS NULL
                     """)
-                    .query((rs, _) -> new Snapshot(rs.getLong(1), rs.getDouble(2)))
+                    .query((rs, _) -> new Snapshot(rs.getLong(1), rs.getDouble(2), now.getEpochSecond()))
                     .single();
         } catch (RuntimeException failure) {
             LoggerFactory.getLogger(OutboxBacklog.class)
@@ -45,5 +49,5 @@ public final class OutboxBacklog {
         }
     }
 
-    private record Snapshot(double count, double age) {}
+    private record Snapshot(double count, double age, double timestamp) {}
 }

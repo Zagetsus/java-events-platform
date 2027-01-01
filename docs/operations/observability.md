@@ -10,6 +10,12 @@ Observability is implemented within the infrastructure layer,
 preserving the independence of domain models and application
 use cases.
 
+## Centralized metrics
+
+[Local monitoring](monitoring.md) is optional. Metrics push to a separate
+Collector receiver when `OTLP_METRICS_ENABLED=true`. Trace export has its
+own switch and endpoint. The shared IDE launchers enable neither exporter.
+
 ## Distributed tracing
 
 Spring Boot connects Micrometer Tracing to OpenTelemetry. Local startup,
@@ -138,11 +144,27 @@ Metric: `events.event.cancellation.duration`
 | `outcome` | `success`, `rejected`, `error` |
 | `reason` | `none`, `event_not_found`, `not_owner`, `cancellation_not_allowed`, `invalid_event`, `internal_error` |
 
+## Redis event cache
+
+`events.cache.operations.total` counts cache actions with bounded operation
+and outcome labels. Transactional read bypasses never contact Redis and
+produce no cache measurements.
+
+| Operation | Outcomes | Semantics |
+|---|---|---|
+| `read` | `hit`, `miss`, `corrupt`, `failed` | Valid entry, absent key, unusable value or failed lookup |
+| `write` | `stored`, `failed` | Cache fill after successful PostgreSQL lookup |
+| `evict` | `removed`, `absent`, `failed` | Delete result after successful outer commit only |
+
+A failed read falls back to PostgreSQL without a fill attempt. A missing
+business event is never cached. A failed eviction cannot undo a commit.
+
 ## Messaging Metrics
 
 | Metric | Type | Unit | `outcome` values |
 |--------|------|------|------------------|
 | `events.outbox.pending` | Gauge | Messages | None |
+| `events.outbox.sample.timestamp` | Gauge | Unix seconds at the start of the last successful sample | None |
 | `events.outbox.oldest.pending.age` | Gauge | Seconds | None |
 | `events.outbox.publication.total` | Counter | Attempts | `published`, `retry_scheduled`, `transaction_failed` |
 | `events.outbox.publication.duration` | Timer | Seconds | Same as publication counter |
@@ -163,11 +185,11 @@ calculates the age of the earliest `created_at` using database time.
 Deferred retries and blocked successors count toward the backlog.
 An empty outbox returns zero for both gauges.
 
-Actuator reads the cached pair without SQL. Both values stay fixed until
+Actuator and OTLP read the cached snapshot without SQL. All three values stay fixed until
 the next successful sample. Long cycles, slow queries and polling intervals
 above 15 seconds can extend the delay. A failed query logs `sampling_failed`
 and preserves the last successful sample. Before the first successful
-measurement both values are unavailable (`NaN`). Check the logs and
+measurement all three values are unavailable (`NaN`). Check the logs and
 [outbox rows](messaging.md#outbox-inspection) before trusting a flat graph.
 Multiple publishers observe the same database backlog. Do not sum their gauges.
 
@@ -462,18 +484,16 @@ as the authoritative source for participant registration counts.
 
 Restrict management network access and use HTTPS outside local development.
 
-The application does not yet provide centralized metric storage,
-log aggregation, trace storage or production alerting.
+Prometheus retains exported samples in a local volume. Centralized log aggregation,
+trace storage and external alert delivery remain outside this setup.
 
 ## Planned Evolution
 
 | Component | Responsibility |
 |-----------|----------------|
-| Prometheus | Metric collection and time-series storage |
-| Grafana | Monitoring dashboards and operational visualization |
 | Loki | Centralized log storage and querying |
 | Tempo | Distributed trace storage and querying |
-| Alerting | Detection and notification of operational incidents |
+| Alert delivery | Routing incident notifications to external providers |
 
 The future observability architecture will be established
 during the production readiness phase.

@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Optional [local monitoring](docs/operations/monitoring.md) with Micrometer OTLP metrics,
+  OpenTelemetry Collector, Prometheus rules and provisioned THE WOLF Grafana dashboards.
+- Redis cache outcomes and last successful outbox sample time. CI validates monitoring
+  configuration and dashboard queries without starting the monitoring stack.
+
 - Micrometer Tracing with OpenTelemetry, structured log correlation and opt-in OTLP trace export.
 - Flyway V8 persists an optional W3C parent alongside each outbox message.
   Publication attempts and notification processing continue the trace through Kafka headers.

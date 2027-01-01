@@ -13,6 +13,7 @@
         "OUTBOX_PUBLISHER_ENABLED": "true",
         "NOTIFICATIONS_ENABLED": "true",
         "EVENT_CACHE_ENABLED": "true",
+        "OTLP_METRICS_ENABLED": "true",
         "JWT_ISSUER_URI": "https://localhost:8443/realms/java-events",
         "JWT_JWK_SET_URI": "https://localhost:8443/realms/java-events/protocol/openid-connect/certs"
       }    }

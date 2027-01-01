@@ -58,9 +58,7 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-data-redis")
 	implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
-    implementation("org.springframework.boot:spring-boot-starter-opentelemetry") {
-        exclude(group = "io.micrometer", module = "micrometer-registry-otlp")
-    }
+    implementation("org.springframework.boot:spring-boot-starter-opentelemetry")
 
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-scalar:3.3.1")
 
@@ -70,6 +68,7 @@ dependencies {
 	runtimeOnly("org.flywaydb:flyway-database-postgresql")
 
     testImplementation("io.opentelemetry:opentelemetry-sdk-testing")
+    testImplementation("io.micrometer:micrometer-registry-otlp")
 	testImplementation("com.tngtech.archunit:archunit:1.5.1")
 	testImplementation("org.springframework.boot:spring-boot-starter-validation-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")

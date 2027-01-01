@@ -25,6 +25,11 @@ flowchart LR
         OBS --> ACT["Actuator"]
     end
 
+    OBS -->|Optional OTLP metrics| COL["OpenTelemetry Collector"]
+    PROM["Prometheus"] -->|Scrape| COL
+    GF["Grafana"] -->|Query| PROM
+    DEV --> GF
+
     CFG -->|Non-transactional event queries| CACHE[Optional event details cache]
     CACHE --> REDIS[(Redis)]
     CACHE -->|Miss or failure| JDBC
